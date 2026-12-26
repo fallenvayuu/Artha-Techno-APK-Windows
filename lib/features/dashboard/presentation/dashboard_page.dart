@@ -6,6 +6,7 @@ import '../../../core/services/app_update_service.dart';
 import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/update_banner.dart';
@@ -52,6 +53,7 @@ class DashboardPage extends ConsumerWidget {
     final syncStatus = ref.watch(cloudSyncStatusProvider);
     final isAdmin = ref.watch(isAdminProvider);
     final cs = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
 
     return Scaffold(
       appBar: AppBar(
@@ -94,10 +96,15 @@ class DashboardPage extends ConsumerWidget {
         onRefresh: () => _refreshDashboard(context, ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          padding: EdgeInsets.fromLTRB(
+            isWide ? 24 : 16,
+            isWide ? 16 : 8,
+            isWide ? 24 : 16,
+            100,
+          ),
           children: [
-          // Banner biru auto-update dari GitHub Releases
-          const UpdateBannerCard(),
+          // Banner biru auto-update dari GitHub Releases (khusus Android APK)
+          if (!PlatformInfo.isWindows) const UpdateBannerCard(),
 
           // Banner peringatan bila ada servis lewat batas alarm
           summaryAsync.maybeWhen(
@@ -192,11 +199,11 @@ class DashboardPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Terima Servis Baru',
                             style: TextStyle(
                               color: Colors.white,
@@ -204,10 +211,12 @@ class DashboardPage extends ConsumerWidget {
                               fontSize: 17,
                             ),
                           ),
-                          SizedBox(height: 3),
+                          const SizedBox(height: 3),
                           Text(
-                            'Alarm cek 2-3 hr otomatis & langsung muncul di 2 HP',
-                            style: TextStyle(
+                            PlatformInfo.isWindows
+                                ? 'Alarm cek 2-3 hr otomatis & sinkron real-time dengan HP'
+                                : 'Alarm cek 2-3 hr otomatis & langsung muncul di 2 HP',
+                            style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 12.5,
                             ),
@@ -272,106 +281,118 @@ class DashboardPage extends ConsumerWidget {
               ),
             ),
             error: (e, _) => Text('Gagal memuat ringkasan: $e'),
-            data: (s) => Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SummaryCard(
-                        title: 'Antri / Cek',
-                        value: AppFormatters.number(s.waitingCheckCount),
-                        subtitle: 'Alarm 2-3 hari',
-                        icon: Icons.troubleshoot_rounded,
-                        color: const Color(0xFF0369A1),
-                        onTap: () {
-                          ref.read(serviceListFilterProvider.notifier).state =
-                              ServiceListFilter.prosesCek;
-                          ref.read(navIndexProvider.notifier).state = 1;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SummaryCard(
-                        title: 'Pengerjaan',
-                        value: AppFormatters.number(s.workingCount),
-                        subtitle: 'Maks. 7 hari',
-                        icon: Icons.build_rounded,
-                        color: AppTheme.warningColor,
-                        onTap: () {
-                          ref.read(serviceListFilterProvider.notifier).state =
-                              ServiceListFilter.pengerjaan;
-                          ref.read(navIndexProvider.notifier).state = 1;
-                        },
-                      ),
-                    ),
-                  ],
+            data: (s) {
+              final cards = [
+                _SummaryCard(
+                  title: 'Antri / Cek',
+                  value: AppFormatters.number(s.waitingCheckCount),
+                  subtitle: 'Alarm 2-3 hari',
+                  icon: Icons.troubleshoot_rounded,
+                  color: const Color(0xFF0369A1),
+                  onTap: () {
+                    ref.read(serviceListFilterProvider.notifier).state =
+                        ServiceListFilter.prosesCek;
+                    ref.read(navIndexProvider.notifier).state = 1;
+                  },
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SummaryCard(
-                        title: 'Siap Diambil',
-                        value: AppFormatters.number(s.readyPickupCount),
-                        subtitle: 'Maks. 1 bulan',
-                        icon: Icons.task_alt_rounded,
-                        color: AppTheme.successColor,
-                        onTap: () {
-                          ref.read(serviceListFilterProvider.notifier).state =
-                              ServiceListFilter.selesai;
-                          ref.read(navIndexProvider.notifier).state = 1;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SummaryCard(
-                        title: 'Lewat Batas',
-                        value: AppFormatters.number(s.overdueCount),
-                        subtitle: 'Perlu tindak lanjut',
-                        icon: Icons.warning_amber_rounded,
-                        color: AppTheme.dangerColor,
-                        onTap: () {
-                          ref.read(serviceListFilterProvider.notifier).state =
-                              ServiceListFilter.lewatBatas;
-                          ref.read(navIndexProvider.notifier).state = 1;
-                        },
-                      ),
-                    ),
-                  ],
+                _SummaryCard(
+                  title: 'Pengerjaan',
+                  value: AppFormatters.number(s.workingCount),
+                  subtitle: 'Maks. 7 hari',
+                  icon: Icons.build_rounded,
+                  color: AppTheme.warningColor,
+                  onTap: () {
+                    ref.read(serviceListFilterProvider.notifier).state =
+                        ServiceListFilter.pengerjaan;
+                    ref.read(navIndexProvider.notifier).state = 1;
+                  },
                 ),
-                const SizedBox(height: 10),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                _SummaryCard(
+                  title: 'Siap Diambil',
+                  value: AppFormatters.number(s.readyPickupCount),
+                  subtitle: 'Maks. 1 bulan',
+                  icon: Icons.task_alt_rounded,
+                  color: AppTheme.successColor,
+                  onTap: () {
+                    ref.read(serviceListFilterProvider.notifier).state =
+                        ServiceListFilter.selesai;
+                    ref.read(navIndexProvider.notifier).state = 1;
+                  },
+                ),
+                _SummaryCard(
+                  title: 'Lewat Batas',
+                  value: AppFormatters.number(s.overdueCount),
+                  subtitle: 'Perlu tindak lanjut',
+                  icon: Icons.warning_amber_rounded,
+                  color: AppTheme.dangerColor,
+                  onTap: () {
+                    ref.read(serviceListFilterProvider.notifier).state =
+                        ServiceListFilter.lewatBatas;
+                    ref.read(navIndexProvider.notifier).state = 1;
+                  },
+                ),
+              ];
+
+              return Column(
+                children: [
+                  if (isWide)
+                    Row(
                       children: [
-                        _MiniStat(
-                          label: 'Masuk Hari Ini',
-                          value: '${s.receivedTodayCount}',
-                          color: cs.primary,
-                        ),
-                        _MiniStat(
-                          label: 'Selesai Hari Ini',
-                          value: '${s.completedTodayCount}',
-                          color: AppTheme.successColor,
-                        ),
-                        _MiniStat(
-                          label: 'Cancel Hari Ini',
-                          value: '${s.cancelledTodayCount}',
-                          color: AppTheme.dangerColor,
-                        ),
+                        for (var i = 0; i < cards.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          Expanded(child: cards[i]),
+                        ],
+                      ],
+                    )
+                  else ...[
+                    Row(
+                      children: [
+                        Expanded(child: cards[0]),
+                        const SizedBox(width: 10),
+                        Expanded(child: cards[1]),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: cards[2]),
+                        const SizedBox(width: 10),
+                        Expanded(child: cards[3]),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _MiniStat(
+                            label: 'Masuk Hari Ini',
+                            value: '${s.receivedTodayCount}',
+                            color: cs.primary,
+                          ),
+                          _MiniStat(
+                            label: 'Selesai Hari Ini',
+                            value: '${s.completedTodayCount}',
+                            color: AppTheme.successColor,
+                          ),
+                          _MiniStat(
+                            label: 'Cancel Hari Ini',
+                            value: '${s.cancelledTodayCount}',
+                            color: AppTheme.dangerColor,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 22),
@@ -408,49 +429,73 @@ class DashboardPage extends ConsumerWidget {
                   ),
                 );
               }
-              final topList = alarms.take(4).toList();
+              final topList = alarms.take(isWide ? 6 : 4).toList();
+              Widget buildCard(int i) => ServiceCard(
+                    order: topList[i].order,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ServiceDetailPage(orderId: topList[i].order.id),
+                        ),
+                      );
+                    },
+                    onWhatsApp: () => contactCustomerViaWhatsApp(
+                      context,
+                      topList[i].order,
+                    ),
+                    onDelete: isAdmin
+                        ? () async {
+                            final ok = await showConfirmDialog(
+                              context,
+                              title: 'Hapus Servis?',
+                              message: PlatformInfo.isWindows
+                                  ? 'Hapus ${topList[i].order.serviceCode} dari HP & PC?'
+                                  : 'Hapus ${topList[i].order.serviceCode} dari ke-2 HP?',
+                              confirmLabel: 'Hapus',
+                              destructive: true,
+                            );
+                            if (!ok) return;
+                            await ServiceSyncHelper.deleteOrder(
+                              ref: ref,
+                              order: topList[i].order,
+                            );
+                            if (context.mounted) {
+                              showAppSnackBar(
+                                context,
+                                'Data servis berhasil dihapus.',
+                              );
+                            }
+                          }
+                        : null,
+                  );
+
+              if (isWide) {
+                return Column(
+                  children: [
+                    for (var i = 0; i < topList.length; i += 2) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: buildCard(i)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: i + 1 < topList.length
+                                ? buildCard(i + 1)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                );
+              }
               return Column(
                 children: [
                   for (var i = 0; i < topList.length; i++) ...[
                     if (i > 0) const SizedBox(height: 10),
-                    ServiceCard(
-                      order: topList[i].order,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ServiceDetailPage(orderId: topList[i].order.id),
-                          ),
-                        );
-                      },
-                      onWhatsApp: () => contactCustomerViaWhatsApp(
-                        context,
-                        topList[i].order,
-                      ),
-                      onDelete: isAdmin
-                          ? () async {
-                              final ok = await showConfirmDialog(
-                                context,
-                                title: 'Hapus Servis?',
-                                message:
-                                    'Hapus ${topList[i].order.serviceCode} dari ke-2 HP?',
-                                confirmLabel: 'Hapus',
-                                destructive: true,
-                              );
-                              if (!ok) return;
-                              await ServiceSyncHelper.deleteOrder(
-                                ref: ref,
-                                order: topList[i].order,
-                              );
-                              if (context.mounted) {
-                                showAppSnackBar(
-                                  context,
-                                  'Data servis berhasil dihapus.',
-                                );
-                              }
-                            }
-                          : null,
-                    ),
+                    buildCard(i),
                   ],
                 ],
               );

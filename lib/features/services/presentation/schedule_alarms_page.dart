@@ -7,11 +7,14 @@ import '../../../core/services/native_alarm_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
+import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/services_provider.dart';
+import '../providers/windows_alarm_monitor.dart';
 import 'custom_alarm_form_page.dart';
 import 'service_detail_page.dart';
 import 'widgets/tone_picker_sheet.dart';
@@ -29,16 +32,32 @@ class ScheduleAlarmsPage extends ConsumerWidget {
     final customAlarms = ref.watch(customAlarmsProvider);
     final defaultTone = ref.watch(defaultAlarmToneProvider);
     final brandAsync = ref.watch(deviceBrandInfoProvider);
+    final winAlarm = ref.watch(windowsAlarmMonitorProvider);
     final cs = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Jadwal & Alarm'),
         actions: [
           IconButton(
-            tooltip: 'Sinkron Ulang Semua Alarm',
+            tooltip: PlatformInfo.isWindows
+                ? 'Cek Alarm Sekarang'
+                : 'Sinkron Ulang Semua Alarm',
             icon: const Icon(Icons.alarm_on_rounded),
             onPressed: () async {
+              if (PlatformInfo.isWindows) {
+                await ref
+                    .read(windowsAlarmMonitorProvider.notifier)
+                    .checkNow(forcePopup: true);
+                if (context.mounted) {
+                  showAppSnackBar(
+                    context,
+                    'Pengecekan jadwal alarm PC selesai dijalankan.',
+                  );
+                }
+                return;
+              }
               final orders =
                   await ref.read(serviceDaoProvider).getActiveOrders();
               await NotificationService.instance.syncServiceAlarms(
@@ -84,96 +103,108 @@ class ScheduleAlarmsPage extends ConsumerWidget {
               .toList();
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+            padding: EdgeInsets.fromLTRB(
+              isWide ? 24 : 16,
+              10,
+              isWide ? 24 : 16,
+              100,
+            ),
             children: [
-              // Kartu Pengaturan Nada Dering Default Alarm (Vivo/Oppo/Xiaomi/Tecno/Infinix/Penyimpanan)
-              Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: cs.primaryContainer,
-                    child: Icon(Icons.music_note_rounded, color: cs.primary),
-                  ),
-                  title: const Text(
-                    'Nada Dering Alarm',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text(
-                    '${defaultTone.title} • ${brandAsync.valueOrNull?.brand ?? 'Android'} / Penyimpanan Audio',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    final picked = await showAlarmTonePickerSheet(
-                      context,
-                      currentUri: defaultTone.uri,
-                    );
-                    if (picked != null) {
-                      await ref
-                          .read(defaultAlarmToneProvider.notifier)
-                          .setTone(picked);
-                      final orders =
-                          await ref.read(serviceDaoProvider).getActiveOrders();
-                      await NotificationService.instance
-                          .syncServiceAlarms(orders);
-                      if (context.mounted) {
-                        showAppSnackBar(
-                          context,
-                          'Nada alarm diganti ke "${picked.title}".',
-                        );
-                      }
-                    }
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Bagian Alarm Lanjutan (custom tanggal, bulan, jam, pengulangan, nada dering)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Alarm Lanjutan',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
-                  ),
-                  FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const Size(0, 36),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CustomAlarmFormPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.add_alarm_rounded, size: 18),
-                    label: const Text('Tambah Alarm'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              if (customAlarms.isEmpty)
+              if (PlatformInfo.isWindows) ...[
+                _WindowsAlarmPanelCard(winAlarm: winAlarm),
+                const SizedBox(height: 14),
+              ] else ...[
+                // Kartu Pengaturan Nada Dering Default Alarm (khusus Android)
                 Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      'Belum ada alarm lanjutan. Ketuk "Tambah Alarm" untuk mengatur '
-                      'hari, tanggal, bulan, jam, pengulangan, serta nada dering pilihan.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: cs.onSurfaceVariant,
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: cs.primaryContainer,
+                      child: Icon(Icons.music_note_rounded, color: cs.primary),
+                    ),
+                    title: const Text(
+                      'Nada Dering Alarm',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(
+                      '${defaultTone.title} • ${brandAsync.valueOrNull?.brand ?? 'Android'} / Penyimpanan Audio',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final picked = await showAlarmTonePickerSheet(
+                        context,
+                        currentUri: defaultTone.uri,
+                      );
+                      if (picked != null) {
+                        await ref
+                            .read(defaultAlarmToneProvider.notifier)
+                            .setTone(picked);
+                        final orders = await ref
+                            .read(serviceDaoProvider)
+                            .getActiveOrders();
+                        await NotificationService.instance
+                            .syncServiceAlarms(orders);
+                        if (context.mounted) {
+                          showAppSnackBar(
+                            context,
+                            'Nada alarm diganti ke "${picked.title}".',
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Bagian Alarm Lanjutan (custom tanggal, bulan, jam, pengulangan, nada dering)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Alarm Lanjutan',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                    ),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(0, 36),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CustomAlarmFormPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.add_alarm_rounded, size: 18),
+                      label: const Text('Tambah Alarm'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                if (customAlarms.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        'Belum ada alarm lanjutan. Ketuk "Tambah Alarm" untuk mengatur '
+                        'hari, tanggal, bulan, jam, pengulangan, serta nada dering pilihan.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              else
-                ...customAlarms.map((alarm) => _CustomAlarmCard(alarm: alarm)),
+                  )
+                else
+                  ...customAlarms.map((alarm) => _CustomAlarmCard(alarm: alarm)),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
 
               // Ringkasan aturan alarm SOP servis
               Container(
@@ -201,12 +232,17 @@ class ScheduleAlarmsPage extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      '• Pengecekan: 2 hari (alarm) & batas 3 hari info customer\n'
-                      '• Pengerjaan: maksimal 7 hari (1 minggu) harus selesai\n'
-                      '• Pengambilan: maksimal 1 bulan (30 hari) setelah selesai\n'
-                      'Berbunyi di layar terkunci/mati memakai nada alarm di atas.',
-                      style: TextStyle(fontSize: 12, height: 1.4),
+                    Text(
+                      PlatformInfo.isWindows
+                          ? '• Pengecekan: 2 hari (alarm) & batas 3 hari info customer\n'
+                              '• Pengerjaan: maksimal 7 hari (1 minggu) harus selesai\n'
+                              '• Pengambilan: maksimal 1 bulan (30 hari) setelah selesai\n'
+                              'Di PC dicek tiap 30 detik & muncul pop-up merah DANGER always-on-top.'
+                          : '• Pengecekan: 2 hari (alarm) & batas 3 hari info customer\n'
+                              '• Pengerjaan: maksimal 7 hari (1 minggu) harus selesai\n'
+                              '• Pengambilan: maksimal 1 bulan (30 hari) setelah selesai\n'
+                              'Berbunyi di layar terkunci/mati memakai nada alarm di atas.',
+                      style: const TextStyle(fontSize: 12, height: 1.4),
                     ),
                   ],
                 ),
@@ -256,6 +292,97 @@ class ScheduleAlarmsPage extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _WindowsAlarmPanelCard extends ConsumerWidget {
+  const _WindowsAlarmPanelCard({required this.winAlarm});
+  final WindowsAlarmState winAlarm;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final snoozedCount = winAlarm.activeSnoozedCount;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor:
+                      AppTheme.dangerColor.withValues(alpha: 0.14),
+                  child: const Icon(
+                    Icons.notifications_active_rounded,
+                    color: AppTheme.dangerColor,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pemantau Alarm PC (Cek tiap 30 detik)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      Text(
+                        winAlarm.lastCheckedAt != null
+                            ? 'Cek terakhir: ${AppFormatters.dateTime(winAlarm.lastCheckedAt!)}'
+                                '${snoozedCount > 0 ? ' • $snoozedCount alarm ditunda 1 jam' : ''}'
+                            : 'Menunggu pengecekan jadwal pertama...',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.dangerColor,
+                    minimumSize: const Size(0, 40),
+                  ),
+                  onPressed: () {
+                    ref
+                        .read(windowsAlarmMonitorProvider.notifier)
+                        .triggerTestAlarm();
+                  },
+                  icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                  label: const Text('Tes Pop-up DANGER'),
+                ),
+                if (snoozedCount > 0)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    onPressed: () {
+                      ref
+                          .read(windowsAlarmMonitorProvider.notifier)
+                          .clearAllSnoozesAndCheck();
+                    },
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: Text('Aktifkan Ulang ($snoozedCount)'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

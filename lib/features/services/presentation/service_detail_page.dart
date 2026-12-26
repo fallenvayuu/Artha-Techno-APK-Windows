@@ -7,7 +7,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
+import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/services_provider.dart';
@@ -58,8 +60,9 @@ class _ServiceDetailBody extends ConsumerWidget {
     final ok = await showConfirmDialog(
       context,
       title: 'Hapus Servis?',
-      message:
-          'Data servis ${order.serviceCode} (${order.customerName}) akan dihapus di ke-2 HP.',
+      message: PlatformInfo.isWindows
+          ? 'Data servis ${order.serviceCode} (${order.customerName}) akan dihapus di HP & PC.'
+          : 'Data servis ${order.serviceCode} (${order.customerName}) akan dihapus di ke-2 HP.',
       confirmLabel: 'Hapus',
       destructive: true,
     );
@@ -597,6 +600,7 @@ class _ServiceDetailBody extends ConsumerWidget {
     final statusColor = ServiceAlarmHelper.statusColor(status);
     final alarm = ServiceAlarmHelper.activeAlarmFor(order);
     final logsAsync = ref.watch(serviceLogsByUuidProvider(order.syncUuid));
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
 
     return Scaffold(
       appBar: AppBar(
@@ -621,8 +625,18 @@ class _ServiceDetailBody extends ConsumerWidget {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isWide ? 860 : double.infinity,
+          ),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              isWide ? 24 : 16,
+              12,
+              isWide ? 24 : 16,
+              120,
+            ),
         children: [
           // Header status & pipeline
           Card(
@@ -964,6 +978,8 @@ class _ServiceDetailBody extends ConsumerWidget {
             },
           ),
         ],
+          ),
+        ),
       ),
       bottomNavigationBar: status.isActive
           ? SafeArea(

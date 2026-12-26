@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../utils/formatters.dart';
 
@@ -60,6 +61,7 @@ class BackgroundMonitorService {
   }
 
   /// Membuka WhatsApp langsung ke nomor customer dengan draf pesan otomatis.
+  /// Di Windows membuka `https://wa.me/...` di browser / WhatsApp Desktop.
   /// Mengembalikan `false` jika nomor kosong atau WhatsApp gagal dibuka.
   static Future<bool> openWhatsApp({
     required String phone,
@@ -67,6 +69,16 @@ class BackgroundMonitorService {
   }) async {
     final normalized = AppFormatters.normalizeWhatsAppNumber(phone);
     if (normalized.isEmpty) return false;
+    if (!kIsWeb && Platform.isWindows) {
+      try {
+        final uri = Uri.parse(
+          'https://wa.me/$normalized?text=${Uri.encodeComponent(message)}',
+        );
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        return false;
+      }
+    }
     if (!_supported) return false;
     try {
       final ok = await _channel.invokeMethod<bool>(

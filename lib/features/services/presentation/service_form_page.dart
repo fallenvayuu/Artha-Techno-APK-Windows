@@ -5,7 +5,9 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/services_provider.dart';
@@ -231,7 +233,9 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
         if (mounted) {
           showAppSnackBar(
             context,
-            'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke ke-2 HP!',
+            PlatformInfo.isWindows
+                ? 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke cloud!'
+                : 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke ke-2 HP!',
           );
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -257,6 +261,7 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
   Widget build(BuildContext context) {
     final isAdmin = ref.watch(isAdminProvider);
     final cs = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
 
     return Scaffold(
       appBar: AppBar(
@@ -264,8 +269,18 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isWide ? 820 : double.infinity,
+            ),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                isWide ? 24 : 16,
+                12,
+                isWide ? 24 : 16,
+                100,
+              ),
           children: [
             // Data Customer
             const _SectionTitle(label: 'Data Customer'),
@@ -584,6 +599,8 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
             ),
           ],
         ),
+          ),
+        ),
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -600,7 +617,11 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
                 )
               : const Icon(Icons.save_rounded),
           label: Text(
-            _isEdit ? 'Simpan Perubahan' : 'Simpan & Sinkronkan ke 2 HP',
+            _isEdit
+                ? 'Simpan Perubahan'
+                : (PlatformInfo.isWindows
+                    ? 'Simpan & Sinkronkan ke Cloud'
+                    : 'Simpan & Sinkronkan ke 2 HP'),
           ),
         ),
       ),

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
+import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -42,16 +44,25 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   Future<void> _exportExcel(ServiceReportSummary summary, bool isAdmin) async {
     setState(() => _exporting = true);
     try {
-      await ExcelExportService.exportAndShare(
+      final file = await ExcelExportService.exportAndShare(
         summary,
         includeInternalCost: isAdmin,
       );
       if (mounted) {
-        showAppSnackBar(context, 'File Excel laporan servis siap dibagikan.');
+        showAppSnackBar(
+          context,
+          PlatformInfo.isWindows
+              ? 'Excel tersimpan di: ${file.path}'
+              : 'File Excel laporan servis siap dibagikan.',
+        );
       }
     } catch (e) {
       if (mounted) {
-        showAppSnackBar(context, 'Gagal ekspor Excel: $e', isError: true);
+        showAppSnackBar(
+          context,
+          e.toString().replaceFirst('Bad state: ', ''),
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -61,10 +72,13 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   Future<void> _exportPdf(ServiceReportSummary summary, bool isAdmin) async {
     setState(() => _exporting = true);
     try {
-      await PdfExportService.sharePdf(
+      final savedPath = await PdfExportService.sharePdf(
         summary,
         includeInternalCost: isAdmin,
       );
+      if (mounted && PlatformInfo.isWindows && savedPath != null) {
+        showAppSnackBar(context, 'PDF tersimpan di: $savedPath');
+      }
     } catch (e) {
       if (mounted) {
         showAppSnackBar(context, 'Gagal ekspor PDF: $e', isError: true);
@@ -80,11 +94,17 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final range = ref.watch(reportDateRangeProvider);
     final isAdmin = ref.watch(isAdminProvider);
     final cs = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Servis')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        padding: EdgeInsets.fromLTRB(
+          isWide ? 24 : 16,
+          12,
+          isWide ? 24 : 16,
+          36,
+        ),
         children: [
           Card(
             child: ListTile(
@@ -230,6 +250,84 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                       title: 'Tidak ada data pada rentang ini',
                       subtitle:
                           'Pilih rentang tanggal lain untuk melihat riwayat servis.',
+                    )
+                  else if (isWide)
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: constraints.maxWidth,
+                            ),
+                            child: DataTable(
+                          showCheckboxColumn: false,
+                          headingRowColor: WidgetStatePropertyAll(
+                            cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                          ),
+                          columns: [
+                            const DataColumn(label: Text('Kode')),
+                            const DataColumn(label: Text('Tgl Masuk')),
+                            const DataColumn(label: Text('Pelanggan')),
+                            const DataColumn(label: Text('Unit')),
+                            const DataColumn(label: Text('Status')),
+                            const DataColumn(label: Text('Biaya')),
+                            if (isAdmin) const DataColumn(label: Text('Modal')),
+                          ],
+                          rows: s.orders.map((o) {
+                            final status = ServiceStatus.fromCode(o.status);
+                            final cost =
+                                o.finalCost > 0 ? o.finalCost : o.estimatedCost;
+                            return DataRow(
+                              onSelectChanged: (_) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ServiceDetailPage(orderId: o.id),
+                                  ),
+                                );
+                              },
+                              cells: [
+                                DataCell(Text(
+                                  o.serviceCode,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )),
+                                DataCell(
+                                  Text(AppFormatters.dateNumeric(o.receivedAt)),
+                                ),
+                                DataCell(Text(o.customerName)),
+                                DataCell(
+                                  Text('${o.deviceType} ${o.brandModel}'),
+                                ),
+                                DataCell(
+                                  Text(
+                                    status == ServiceStatus.dibatalkan &&
+                                            o.cancelReason.isNotEmpty
+                                        ? 'Cancel (${o.cancelReason})'
+                                        : status.label,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: ServiceAlarmHelper.statusColor(
+                                        status,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(Text(AppFormatters.rupiah(cost))),
+                                if (isAdmin)
+                                  DataCell(
+                                    Text(AppFormatters.rupiah(o.internalCost)),
+                                  ),
+                              ],
+                            );
+                          }).toList(),
+                            ),
+                          ),
+                        ),
+                      ),
                     )
                   else
                     Card(

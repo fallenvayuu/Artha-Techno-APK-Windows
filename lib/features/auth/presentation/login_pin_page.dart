@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/platform_info.dart';
 import '../providers/auth_provider.dart';
 
 /// Halaman Login PIN dengan dukungan multi-pengguna (Admin & Karyawan).
@@ -13,11 +15,82 @@ class LoginPinPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPinPageState extends ConsumerState<LoginPinPage> {
+  final _focusNode = FocusNode();
   String _pin = '';
   bool _isSubmitting = false;
   String? _errorMessage;
 
   static const int _maxPinLength = 6;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final label = key.keyLabel;
+    if (label.length == 1 && RegExp(r'^[0-9]$').hasMatch(label)) {
+      _onDigit(label);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad0) {
+      _onDigit('0');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad1) {
+      _onDigit('1');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad2) {
+      _onDigit('2');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad3) {
+      _onDigit('3');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad4) {
+      _onDigit('4');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad5) {
+      _onDigit('5');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad6) {
+      _onDigit('6');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad7) {
+      _onDigit('7');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad8) {
+      _onDigit('8');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpad9) {
+      _onDigit('9');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace) {
+      _onBackspace();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.delete) {
+      _onClear();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _submit();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   void _onDigit(String digit) {
     if (_isSubmitting || _pin.length >= _maxPinLength) return;
@@ -81,7 +154,11 @@ class _LoginPinPageState extends ConsumerState<LoginPinPage> {
 
     return Scaffold(
       backgroundColor: cs.surface,
-      body: SafeArea(
+      body: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -238,7 +315,9 @@ class _LoginPinPageState extends ConsumerState<LoginPinPage> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Offline-first • Sinkron real-time di ke-2 HP',
+                            PlatformInfo.isWindows
+                                ? 'Offline-first • Sinkron real-time HP & PC (bisa ketik keyboard)'
+                                : 'Offline-first • Sinkron real-time di ke-2 HP',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -253,6 +332,7 @@ class _LoginPinPageState extends ConsumerState<LoginPinPage> {
           },
         ),
       ),
+    ),
     );
   }
 

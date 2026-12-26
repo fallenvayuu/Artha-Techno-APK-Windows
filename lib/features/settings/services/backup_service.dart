@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 
 /// Layanan Backup dan Restore database SQLite lokal.
 class BackupService {
@@ -23,9 +24,24 @@ class BackupService {
       throw StateError('File database tidak ditemukan.');
     }
 
-    final tempDir = await getTemporaryDirectory();
     final backupName =
         'Backup_ArthaTechno_${AppFormatters.fileStamp()}.sqlite';
+    if (PlatformInfo.isWindows) {
+      final selectedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Simpan Backup Database SQLite',
+        fileName: backupName,
+        type: FileType.custom,
+        allowedExtensions: ['sqlite', 'db'],
+      );
+      if (selectedPath == null || selectedPath.isEmpty) {
+        throw StateError('Backup dibatalkan.');
+      }
+      final savedFile = File(selectedPath);
+      await dbFile.copy(savedFile.path);
+      return savedFile;
+    }
+
+    final tempDir = await getTemporaryDirectory();
     final backupFile = File(p.join(tempDir.path, backupName));
     await dbFile.copy(backupFile.path);
 

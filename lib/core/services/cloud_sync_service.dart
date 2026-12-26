@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
@@ -12,6 +11,8 @@ import 'package:uuid/uuid.dart';
 import '../constants/app_constants.dart';
 import '../database/app_database.dart';
 import '../database/database_provider.dart';
+import '../utils/platform_info.dart';
+import '../../firebase_options.dart';
 import 'notification_service.dart';
 
 /// Status sinkronisasi cloud real-time.
@@ -112,20 +113,32 @@ class CloudSyncService {
   bool get isReady => _firebaseReady;
 
   Future<void> initializeFirebase() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || PlatformInfo.isFlutterTest) return;
+    if (!PlatformInfo.isAndroid && !PlatformInfo.isWindows) return;
     if (_firebaseReady) return;
     try {
-      await Firebase.initializeApp();
-      _firestore.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-      );
+      if (PlatformInfo.isWindows) {
+        // Di Windows wajib memakai FirebaseOptions eksplisit.
+        // Cache persistence Firestore dimatikan karena Drift/SQLite sudah
+        // menjadi database lokal offline-first utama (menghindari risiko crash
+        // cache C++ SDK di desktop tanpa menyentuh/menghapus DB lokal).
+        await Firebase.initializeApp(options: DefaultFirebaseOptions.windows);
+        _firestore.settings = const Settings(persistenceEnabled: false);
+      } else {
+        await Firebase.initializeApp();
+        _firestore.settings = const Settings(
+          persistenceEnabled: true,
+          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+        );
+      }
       _firebaseReady = true;
       _setStatus(
-        const CloudSyncStatus(
+        CloudSyncStatus(
           available: true,
           syncing: false,
-          message: 'Terhubung ke Firebase Cloud',
+          message: PlatformInfo.isWindows
+              ? 'Terhubung ke Firebase Cloud (PC)'
+              : 'Terhubung ke Firebase Cloud',
         ),
       );
     } catch (e) {
@@ -140,7 +153,7 @@ class CloudSyncService {
     }
   }
 
-  /// Memulai listener real-time agar servisan yang diinput langsung muncul di ke-2 HP.
+  /// Memulai listener real-time agar servisan yang diinput langsung muncul di HP & PC.
   Future<void> start({
     required SyncRefreshCallback onDataChanged,
   }) async {
@@ -170,7 +183,11 @@ class CloudSyncService {
 
     _attachListeners();
     unawaited(syncNow());
-    unawaited(_runLegacyStockCleanupOnce());
+    // Pembersihan koleksi stok lama hanya dijalankan di Android agar PC tidak
+    // memodifikasi koleksi di luar data servis aktif.
+    if (PlatformInfo.isAndroid) {
+      unawaited(_runLegacyStockCleanupOnce());
+    }
   }
 
   /// Membersihkan koleksi stok & foto lama di Firebase secara otomatis satu kali
@@ -197,7 +214,7 @@ class CloudSyncService {
             if (data == null) continue;
             await _applyRemoteUser(data);
           }
-          _onDataChanged?.call();
+          _notifyChangedSafe();
         },
         onError: (e) => debugPrint('User listener error: $e'),
       ),
@@ -220,7 +237,7 @@ class CloudSyncService {
           }
           if (changed) {
             await _resyncAlarms();
-            _onDataChanged?.call();
+            _notifyChangedSafe();
           }
         },
         onError: (e) => debugPrint('Deleted orders listener error: $e'),
@@ -249,7 +266,7 @@ class CloudSyncService {
           }
           if (changed) {
             await _resyncAlarms();
-            _onDataChanged?.call();
+            _notifyChangedSafe();
             _setStatus(
               CloudSyncStatus(
                 available: true,
@@ -296,7 +313,7 @@ class CloudSyncService {
             final prefs = await SharedPreferences.getInstance();
             await prefs.setInt(_prefLastNotifiedLogMs, _lastNotifiedLogMs);
           }
-          _onDataChanged?.call();
+          _notifyChangedSafe();
         },
         onError: (e) => debugPrint('Logs listener error: $e'),
       ),
@@ -369,7 +386,7 @@ class CloudSyncService {
       }
 
       await _resyncAlarms();
-      _onDataChanged?.call();
+      _notifyChangedSafe();
 
       _setStatus(
         CloudSyncStatus(
@@ -644,7 +661,16 @@ class CloudSyncService {
         );
   }
 
+  void _notifyChangedSafe() {
+    final cb = _onDataChanged;
+    if (cb == null) return;
+    // Pastikan callback UI/Riverpod dieksekusi aman pada event loop isolate utama
+    // (mitigasi thread-safety callback Firestore C++ SDK di Windows).
+    Future.microtask(cb);
+  }
+
   Future<void> _notifyRemoteLogEvent(Map<String, dynamic> data) async {
+    if (!PlatformInfo.isAndroid) return;
     final orderUuid = (data['serviceOrderUuid'] ?? '').toString();
     final fromStatus = (data['fromStatus'] ?? '').toString();
     final toStatusCode = (data['toStatus'] ?? '').toString();
@@ -674,6 +700,7 @@ class CloudSyncService {
   }
 
   Future<void> _resyncAlarms() async {
+    if (!PlatformInfo.isAndroid) return;
     final orders = await _ref.read(serviceDaoProvider).getActiveOrders();
     await NotificationService.instance.syncServiceAlarms(orders);
   }

@@ -1,0 +1,66 @@
+name: Build & Release Windows
+
+on:
+  push:
+    tags:
+      - 'windows-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versi rilis Windows (contoh: windows-v1.0.1)'
+        required: true
+        default: 'windows-v1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run analyze & tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package portable ZIP
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          $stage = "dist/CV-Artha-Techno-$env:TAG_NAME"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "build/windows/x64/runner/Release/cv_artha_techno_stok.exe" $stage
+          Copy-Item "build/windows/x64/runner/Release/*.dll" $stage
+          Copy-Item "build/windows/x64/runner/Release/data" "$stage/data" -Recurse
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/CV-Artha-Techno-$env:TAG_NAME-portable.zip" -Force
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          $zip = "dist/CV-Artha-Techno-$env:TAG_NAME-portable.zip"
+          gh release view $env:TAG_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG_NAME sudah ada, mengunggah ulang asset portable ZIP..."
+            gh release upload $env:TAG_NAME $zip --clobber
+          } else {
+            gh release create $env:TAG_NAME $zip --title "CV Artha Techno $env:TAG_NAME" --latest --generate-notes
+          }

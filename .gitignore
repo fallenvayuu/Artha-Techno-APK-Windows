@@ -49,3 +49,7 @@ android/key.properties
 
 # Widget Preview related
 .widget_preview/
+
+# Windows installer / release packaging outputs
+/dist/
+/installer/output/

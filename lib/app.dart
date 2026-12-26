@@ -10,10 +10,14 @@ import 'core/services/background_monitor_service.dart';
 import 'core/services/cloud_sync_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/platform_info.dart';
 import 'core/widgets/app_scaffold.dart';
 import 'features/auth/presentation/login_pin_page.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/reports/providers/reports_provider.dart';
+import 'features/services/presentation/service_detail_page.dart';
+import 'features/services/presentation/widgets/danger_alarm_overlay.dart';
+import 'features/services/providers/windows_alarm_monitor.dart';
 import 'features/splash/presentation/splash_screen.dart';
 
 class ArthaTechnoApp extends ConsumerStatefulWidget {
@@ -25,6 +29,7 @@ class ArthaTechnoApp extends ConsumerStatefulWidget {
 
 class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
     with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   bool _splashFadingOut = false;
   bool _splashRemoved = false;
 
@@ -32,6 +37,14 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (PlatformInfo.isWindowsRuntime) {
+      // Mulai pemantau alarm PC segera (sekali saat dibuka + tiap 30 detik),
+      // termasuk sebelum user login PIN agar alarm terlewat langsung muncul.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(ref.read(windowsAlarmMonitorProvider.notifier).start());
+      });
+    }
   }
 
   @override
@@ -42,7 +55,7 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && PlatformInfo.isAndroidRuntime) {
       // Pastikan notifikasi lama "Pemantau Aktif" tetap bersih tanpa pop-up permanen.
       unawaited(BackgroundMonitorService.stop());
     }
@@ -55,15 +68,21 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
   ) async {
     onProgress(0.15, 'Menyiapkan aplikasi...');
     try {
-      await NotificationService.instance.requestPermission();
-      await BackgroundMonitorService.stop();
+      if (PlatformInfo.isAndroidRuntime) {
+        await NotificationService.instance.requestPermission();
+        await BackgroundMonitorService.stop();
+      }
 
       onProgress(0.45, 'Memuat data servis...');
       final orders = await ref.read(serviceDaoProvider).getActiveOrders();
-      await NotificationService.instance.syncServiceAlarms(
-        orders,
-        showOverdueSummary: true,
-      );
+      if (PlatformInfo.isAndroidRuntime) {
+        await NotificationService.instance.syncServiceAlarms(
+          orders,
+          showOverdueSummary: true,
+        );
+      } else if (PlatformInfo.isWindowsRuntime) {
+        await ref.read(windowsAlarmMonitorProvider.notifier).checkNow();
+      }
       onProgress(0.72, 'Memuat data servis...');
     } catch (_) {}
 
@@ -71,6 +90,11 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
     await ref.read(cloudSyncServiceProvider).start(
           onDataChanged: () {
             ref.invalidate(serviceReportSummaryProvider);
+            if (PlatformInfo.isWindowsRuntime) {
+              unawaited(
+                ref.read(windowsAlarmMonitorProvider.notifier).checkNow(),
+              );
+            }
           },
         );
   }
@@ -80,13 +104,39 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
     setState(() => _splashFadingOut = true);
   }
 
+  void _openServiceDetailById(int orderId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = _navigatorKey.currentState;
+      if (nav == null) return;
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => ServiceDetailPage(orderId: orderId),
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Setelah login PIN berhasil, buka detail servis jika sebelumnya dipicu dari alarm DANGER.
+    ref.listen(currentUserProvider, (prev, next) {
+      if (prev == null && next != null) {
+        final pendingId = ref
+            .read(windowsAlarmMonitorProvider.notifier)
+            .consumePendingDetailOrderId();
+        if (pendingId != null) {
+          _openServiceDetailById(pendingId);
+        }
+      }
+    });
+
     final currentUser = ref.watch(currentUserProvider);
+    final winAlarm = ref.watch(windowsAlarmMonitorProvider);
     final destination =
         currentUser == null ? const LoginPinPage() : const AppScaffold();
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
@@ -100,6 +150,61 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        final baseChild = child ?? const SizedBox.shrink();
+        if (!PlatformInfo.isWindowsRuntime || !winAlarm.isOverlayVisible) {
+          return baseChild;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeFocus(child: baseChild),
+            DangerAlarmOverlay(
+              alerts: winAlarm.activeAlerts,
+              soundEnabled: winAlarm.soundEnabled,
+              isTestAlarm: winAlarm.isTestAlarm,
+              isLoggedIn: currentUser != null,
+              onViewDetail: (alarm) async {
+                final loggedIn = ref.read(currentUserProvider) != null;
+                await ref
+                    .read(windowsAlarmMonitorProvider.notifier)
+                    .prepareOpenDetail(alarm, isLoggedIn: loggedIn);
+                if (loggedIn) {
+                  _openServiceDetailById(alarm.order.id);
+                }
+              },
+              onSnoozeOne: (alarm) {
+                unawaited(
+                  ref
+                      .read(windowsAlarmMonitorProvider.notifier)
+                      .snoozeOneForOneHour(alarm),
+                );
+              },
+              onSnoozeAll: () {
+                unawaited(
+                  ref
+                      .read(windowsAlarmMonitorProvider.notifier)
+                      .snoozeAllForOneHour(),
+                );
+              },
+              onToggleSound: () {
+                unawaited(
+                  ref
+                      .read(windowsAlarmMonitorProvider.notifier)
+                      .setSoundEnabled(!winAlarm.soundEnabled),
+                );
+              },
+              onDismissTest: () {
+                unawaited(
+                  ref
+                      .read(windowsAlarmMonitorProvider.notifier)
+                      .dismissTestAlarm(),
+                );
+              },
+            ),
+          ],
+        );
+      },
       home: Stack(
         fit: StackFit.expand,
         children: [

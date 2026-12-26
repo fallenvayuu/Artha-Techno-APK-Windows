@@ -187,6 +187,13 @@ class NativeAlarmService {
 
   Future<DeviceBrandInfo> getDeviceInfo() async {
     if (!_supported) {
+      if (!kIsWeb && Platform.isWindows) {
+        return const DeviceBrandInfo(
+          brand: 'Windows',
+          manufacturer: 'PC',
+          model: 'Desktop',
+        );
+      }
       return const DeviceBrandInfo(
         brand: 'Android',
         manufacturer: 'Android',

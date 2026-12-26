@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../providers/reports_provider.dart';
 
 /// Layanan ekspor laporan servis ke file Excel (.xlsx).
@@ -81,10 +83,29 @@ class ExcelExportService {
       throw StateError('Gagal membuat file Excel.');
     }
 
+    final fileName =
+        'Laporan_Servis_ArthaTechno_${AppFormatters.fileStamp()}.xlsx';
+
+    if (PlatformInfo.isWindows) {
+      final selectedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Simpan Laporan Excel',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+      );
+      if (selectedPath == null || selectedPath.isEmpty) {
+        throw StateError('Penyimpanan Excel dibatalkan.');
+      }
+      final targetPath = selectedPath.toLowerCase().endsWith('.xlsx')
+          ? selectedPath
+          : '$selectedPath.xlsx';
+      final savedFile = File(targetPath);
+      await savedFile.writeAsBytes(bytes, flush: true);
+      return savedFile;
+    }
+
     final dir = await getTemporaryDirectory();
-    final file = File(
-      p.join(dir.path, 'Laporan_Servis_ArthaTechno_${AppFormatters.fileStamp()}.xlsx'),
-    );
+    final file = File(p.join(dir.path, fileName));
     await file.writeAsBytes(bytes, flush: true);
 
     await Share.shareXFiles(

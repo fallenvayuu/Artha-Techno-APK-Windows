@@ -150,6 +150,9 @@ class AppUpdateService {
     AppUpdateInfo info, {
     required void Function(double progress, int received, int total) onProgress,
   }) async {
+    if (kIsWeb || !Platform.isAndroid) {
+      throw UnsupportedError('Pembaruan APK otomatis hanya tersedia di Android.');
+    }
     cancelDownload();
     _cancelled = false;
 

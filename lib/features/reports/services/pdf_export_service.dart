@@ -1,11 +1,14 @@
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/platform_info.dart';
 import '../providers/reports_provider.dart';
 
 /// Layanan ekspor & cetak laporan servis ke format PDF.
@@ -101,7 +104,7 @@ class PdfExportService {
     return doc.save();
   }
 
-  static Future<void> sharePdf(
+  static Future<String?> sharePdf(
     ServiceReportSummary summary, {
     required bool includeInternalCost,
   }) async {
@@ -109,9 +112,26 @@ class PdfExportService {
       summary,
       includeInternalCost: includeInternalCost,
     );
+    final fileName =
+        'Laporan_Servis_ArthaTechno_${AppFormatters.fileStamp()}.pdf';
+    if (PlatformInfo.isWindows) {
+      final selectedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Simpan Laporan PDF',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      if (selectedPath == null || selectedPath.isEmpty) return null;
+      final targetPath = selectedPath.toLowerCase().endsWith('.pdf')
+          ? selectedPath
+          : '$selectedPath.pdf';
+      await File(targetPath).writeAsBytes(bytes, flush: true);
+      return targetPath;
+    }
     await Printing.sharePdf(
       bytes: bytes,
-      filename: 'Laporan_Servis_ArthaTechno_${AppFormatters.fileStamp()}.pdf',
+      filename: fileName,
     );
+    return null;
   }
 }

@@ -11,8 +11,10 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/services/background_monitor_service.dart';
 import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import 'windows_alarm_monitor.dart';
 
 /// Filter status & pencarian di tab Daftar Servis.
 enum ServiceListFilter {
@@ -132,6 +134,9 @@ class ServiceSyncHelper {
     final dao = ref.read(serviceDaoProvider);
     final active = await dao.getActiveOrders();
     await NotificationService.instance.syncServiceAlarms(active);
+    if (PlatformInfo.isWindowsRuntime) {
+      unawaited(ref.read(windowsAlarmMonitorProvider.notifier).checkNow());
+    }
 
     // Pop-up instan lokal di HP ini (tanpa delay menunggu internet!).
     unawaited(
@@ -158,6 +163,9 @@ class ServiceSyncHelper {
     await dao.deleteOrderById(order.id);
     final active = await dao.getActiveOrders();
     await NotificationService.instance.syncServiceAlarms(active);
+    if (PlatformInfo.isWindowsRuntime) {
+      unawaited(ref.read(windowsAlarmMonitorProvider.notifier).checkNow());
+    }
     unawaited(
       ref.read(cloudSyncServiceProvider).deleteOrderRemote(order.syncUuid),
     );
