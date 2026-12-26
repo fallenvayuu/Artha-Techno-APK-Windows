@@ -1,5 +1,7 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
+# Izinkan CMake 4.x mengonfigurasi dependency lama seperti firebase_cpp_sdk_windows_12.7.0.
+set(CMAKE_POLICY_VERSION_MINIMUM "3.5" CACHE STRING "Allow older CMake minimum versions")
 project(cv_artha_techno_stok LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change

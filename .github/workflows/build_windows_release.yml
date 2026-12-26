@@ -36,6 +36,8 @@ jobs:
           flutter test
 
       - name: Build Windows release
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release
 
       - name: Package portable ZIP
