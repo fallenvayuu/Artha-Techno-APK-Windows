@@ -1,0 +1,124 @@
+rules_version = '2';
+
+// Aturan Cloud Firestore permanen untuk CV Artha Techno (Android & Windows REST v1).
+// Menggantikan Test Mode yang kedaluwarsa 24 Januari 2027.
+//
+// Catatan keamanan penting:
+// - Aplikasi saat ini memakai login PIN lokal (tanpa Firebase Auth), sehingga aturan
+//   tidak dapat memakai `request.auth != null` tanpa merusak APK Android yang sudah ada.
+// - Aturan ini membatasi akses HANYA ke 4 koleksi aktif aplikasi dengan validasi
+//   field & ukuran payload, menolak penghapusan `users` / tombstone, serta menolak
+//   seluruh koleksi lainnya.
+// - Untuk keamanan jangka panjang yang maksimal, aktifkan Firebase Authentication
+//   (mis. Anonymous / Email-Password) di versi Android & Windows berikutnya lalu
+//   tambahkan syarat `request.auth != null`.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOptStr(data, key) {
+      return !(key in data) || data[key] == null || data[key] is string;
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isOptInt(data, key) {
+      return !(key in data) || data[key] == null || data[key] is int;
+    }
+
+    // 1. Pengguna (Admin & Teknisi) — tidak boleh dihapus dari klien
+    match /users/{userId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.size() <= 10
+        && request.resource.data.keys().hasAll(['name', 'role', 'pinHash'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.role is string
+        && request.resource.data.role.size() > 0
+        && request.resource.data.role.size() <= 40
+        && request.resource.data.pinHash is string
+        && request.resource.data.pinHash.size() > 0
+        && request.resource.data.pinHash.size() <= 128
+        && isOptBool(request.resource.data, 'isActive')
+        && isOptInt(request.resource.data, 'updatedAtMs')
+        && isOptStr(request.resource.data, 'deviceId');
+      allow delete: if false;
+    }
+
+    // 2. Data servis & jadwal alarm
+    match /service_orders/{orderId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.size() <= 45
+        && request.resource.data.keys().hasAll(['syncUuid', 'serviceCode', 'customerName', 'brandModel'])
+        && request.resource.data.syncUuid is string
+        && request.resource.data.syncUuid.size() > 0
+        && request.resource.data.syncUuid.size() <= 128
+        && request.resource.data.serviceCode is string
+        && request.resource.data.serviceCode.size() > 0
+        && request.resource.data.serviceCode.size() <= 64
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 200
+        && request.resource.data.brandModel is string
+        && request.resource.data.brandModel.size() > 0
+        && request.resource.data.brandModel.size() <= 200
+        && isOptStr(request.resource.data, 'status')
+        && isOptInt(request.resource.data, 'receivedAtMs')
+        && isOptInt(request.resource.data, 'checkStartedAtMs')
+        && isOptInt(request.resource.data, 'checkAlarmAtMs')
+        && isOptInt(request.resource.data, 'checkFollowupAtMs')
+        && isOptInt(request.resource.data, 'workStartedAtMs')
+        && isOptInt(request.resource.data, 'workDeadlineAtMs')
+        && isOptInt(request.resource.data, 'completedAtMs')
+        && isOptInt(request.resource.data, 'pickupDeadlineAtMs')
+        && isOptInt(request.resource.data, 'pickedUpAtMs')
+        && isOptInt(request.resource.data, 'cancelledAtMs')
+        && isOptInt(request.resource.data, 'createdAtMs')
+        && isOptInt(request.resource.data, 'updatedAtMs')
+        && isOptInt(request.resource.data, 'estimatedCost')
+        && isOptInt(request.resource.data, 'finalCost')
+        && isOptInt(request.resource.data, 'internalCost');
+      allow delete: if true;
+    }
+
+    // 3. Riwayat perubahan status servis
+    match /service_logs/{logId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.size() <= 15
+        && request.resource.data.keys().hasAll(['syncUuid', 'serviceOrderUuid', 'toStatus'])
+        && request.resource.data.syncUuid is string
+        && request.resource.data.syncUuid.size() > 0
+        && request.resource.data.syncUuid.size() <= 128
+        && request.resource.data.serviceOrderUuid is string
+        && request.resource.data.serviceOrderUuid.size() > 0
+        && request.resource.data.serviceOrderUuid.size() <= 128
+        && request.resource.data.toStatus is string
+        && request.resource.data.toStatus.size() > 0
+        && request.resource.data.toStatus.size() <= 64
+        && isOptInt(request.resource.data, 'createdAtMs')
+        && isOptStr(request.resource.data, 'deviceId');
+      allow delete: if true;
+    }
+
+    // 4. Tombstone hapus servis — tidak boleh dihapus dari klien
+    match /deleted_service_orders/{orderId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.size() <= 8
+        && request.resource.data.keys().hasAll(['syncUuid'])
+        && request.resource.data.syncUuid is string
+        && request.resource.data.syncUuid.size() > 0
+        && request.resource.data.syncUuid.size() <= 128
+        && isOptInt(request.resource.data, 'deletedAtMs')
+        && isOptStr(request.resource.data, 'deviceId');
+      allow delete: if false;
+    }
+
+    // Tolak semua koleksi/path di luar 4 koleksi aktif di atas
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
