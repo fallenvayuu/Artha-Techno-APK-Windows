@@ -13,6 +13,7 @@ import '../database/app_database.dart';
 import '../database/database_provider.dart';
 import '../utils/platform_info.dart';
 import '../../firebase_options.dart';
+import 'firestore_rest_client.dart';
 import 'notification_service.dart';
 
 /// Status sinkronisasi cloud real-time.
@@ -99,6 +100,7 @@ class CloudSyncService {
 
   bool _firebaseReady = false;
   bool _started = false;
+  bool _syncInFlight = false;
   String _deviceId = '';
   int _lastNotifiedLogMs = 0;
   SyncRefreshCallback? _onDataChanged;
@@ -106,39 +108,66 @@ class CloudSyncService {
   final List<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _subs =
       [];
   final Set<String> _deletedUuidsCache = {};
+  Timer? _windowsPollTimer;
+  FirestoreRestClient? _restClient;
+
+  bool get _useRestMode => PlatformInfo.isWindows;
+  static const Duration _windowsPollInterval = Duration(seconds: 8);
 
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   AppDatabase get _db => _ref.read(appDatabaseProvider);
 
   bool get isReady => _firebaseReady;
 
+  FirestoreRestClient _ensureRestClient() {
+    return _restClient ??= FirestoreRestClient(
+      projectId: DefaultFirebaseOptions.windows.projectId,
+      apiKey: DefaultFirebaseOptions.windows.apiKey,
+    );
+  }
+
   Future<void> initializeFirebase() async {
     if (kIsWeb || PlatformInfo.isFlutterTest) return;
     if (!PlatformInfo.isAndroid && !PlatformInfo.isWindows) return;
     if (_firebaseReady) return;
     try {
-      if (PlatformInfo.isWindows) {
-        // Di Windows wajib memakai FirebaseOptions eksplisit.
-        // Cache persistence Firestore dimatikan karena Drift/SQLite sudah
-        // menjadi database lokal offline-first utama (menghindari risiko crash
-        // cache C++ SDK di desktop tanpa menyentuh/menghapus DB lokal).
-        await Firebase.initializeApp(options: DefaultFirebaseOptions.windows);
-        _firestore.settings = const Settings(persistenceEnabled: false);
-      } else {
-        await Firebase.initializeApp();
-        _firestore.settings = const Settings(
-          persistenceEnabled: true,
-          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      if (_useRestMode) {
+        // Windows memakai endpoint resmi Cloud Firestore REST API v1
+        // (SLA produksi Google Cloud, tanpa risiko crash C++ desktop SDK).
+        // Database lokal Drift/SQLite tetap menjadi penyimpanan utama offline-first.
+        final healthy = await _ensureRestClient().checkHealth();
+        if (!healthy) {
+          _setStatus(
+            const CloudSyncStatus(
+              available: false,
+              syncing: false,
+              message: 'Mode offline (Firestore REST belum terjangkau)',
+            ),
+          );
+          return;
+        }
+        _firebaseReady = true;
+        _setStatus(
+          const CloudSyncStatus(
+            available: true,
+            syncing: false,
+            message: 'Terhubung ke Firestore REST v1 (Produksi)',
+          ),
         );
+        return;
       }
+
+      await Firebase.initializeApp();
+      _firestore.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      );
       _firebaseReady = true;
       _setStatus(
-        CloudSyncStatus(
+        const CloudSyncStatus(
           available: true,
           syncing: false,
-          message: PlatformInfo.isWindows
-              ? 'Terhubung ke Firebase Cloud (PC)'
-              : 'Terhubung ke Firebase Cloud',
+          message: 'Terhubung ke Firebase Cloud',
         ),
       );
     } catch (e) {
@@ -153,7 +182,7 @@ class CloudSyncService {
     }
   }
 
-  /// Memulai listener real-time agar servisan yang diinput langsung muncul di HP & PC.
+  /// Memulai sinkronisasi real-time agar servisan yang diinput langsung muncul di HP & PC.
   Future<void> start({
     required SyncRefreshCallback onDataChanged,
   }) async {
@@ -162,8 +191,7 @@ class CloudSyncService {
     if (!_firebaseReady) {
       await initializeFirebase();
     }
-    if (!_firebaseReady || _started) return;
-    _started = true;
+    if (_started) return;
 
     final prefs = await SharedPreferences.getInstance();
     var savedDevice = prefs.getString(_prefDeviceId);
@@ -181,6 +209,19 @@ class CloudSyncService {
       _lastNotifiedLogMs = savedLast;
     }
 
+    if (_useRestMode) {
+      _started = true;
+      unawaited(syncNow(pushAllLocal: true));
+      _windowsPollTimer?.cancel();
+      // Polling ringan setiap 8 detik (read-only) untuk menerima update dari HP.
+      _windowsPollTimer = Timer.periodic(_windowsPollInterval, (_) {
+        unawaited(syncNow(pushAllLocal: false));
+      });
+      return;
+    }
+
+    if (!_firebaseReady) return;
+    _started = true;
     _attachListeners();
     unawaited(syncNow());
     // Pembersihan koleksi stok lama hanya dijalankan di Android agar PC tidak
@@ -320,80 +361,123 @@ class CloudSyncService {
     );
   }
 
-  /// Tarik tombstone hapus & seluruh data terbaru, lalu unggah data lokal yang belum masuk cloud.
-  Future<void> syncNow() async {
+  /// Tarik tombstone hapus & seluruh data terbaru, lalu unggah data lokal bila diminta.
+  Future<void> syncNow({bool pushAllLocal = true}) async {
+    if (_syncInFlight) return;
     if (!_firebaseReady) {
       await initializeFirebase();
       if (!_firebaseReady) return;
     }
 
-    _setStatus(
-      const CloudSyncStatus(
-        available: true,
-        syncing: true,
-        message: 'Menyinkronkan data servis...',
-      ),
-    );
+    _syncInFlight = true;
+    if (pushAllLocal) {
+      _setStatus(
+        const CloudSyncStatus(
+          available: true,
+          syncing: true,
+          message: 'Menyinkronkan data servis...',
+        ),
+      );
+    }
 
     try {
       final dao = _ref.read(serviceDaoProvider);
+      var anyRemoteChange = false;
 
-      // 1. Cek tombstone hapus terlebih dahulu agar data terhapus tidak muncul lagi.
-      final deletedSnap = await _firestore.collection(_colDeletedOrders).get();
-      for (final doc in deletedSnap.docs) {
-        _deletedUuidsCache.add(doc.id);
-        await dao.deleteOrderByUuid(doc.id);
-      }
+      if (_useRestMode) {
+        final rest = _ensureRestClient();
 
-      // 2. Tarik seluruh pengguna cloud -> lokal.
-      final usersSnap = await _firestore.collection(_colUsers).get();
-      for (final doc in usersSnap.docs) {
-        await _applyRemoteUser(doc.data());
-      }
-
-      // 3. Tarik seluruh service_orders cloud -> lokal.
-      final ordersSnap = await _firestore.collection(_colOrders).get();
-      for (final doc in ordersSnap.docs) {
-        if (_deletedUuidsCache.contains(doc.id)) continue;
-        await _applyRemoteOrder(doc.id, doc.data());
-      }
-
-      // 4. Tarik seluruh service_logs cloud -> lokal.
-      final logsSnap = await _firestore.collection(_colLogs).get();
-      for (final doc in logsSnap.docs) {
-        await _applyRemoteLog(doc.id, doc.data());
-      }
-
-      // 5. Dorong seluruh pengguna lokal & service_orders yang belum dihapus -> cloud.
-      final localUsers = await _db.select(_db.users).get();
-      for (final u in localUsers) {
-        await pushUser(u);
-      }
-
-      final localOrders = await dao.getAllOrders();
-      for (final o in localOrders) {
-        if (_deletedUuidsCache.contains(o.syncUuid)) {
-          await dao.deleteOrderByUuid(o.syncUuid);
-          continue;
+        // 1. Tombstone hapus
+        final deletedDocs = await rest.listDocuments(_colDeletedOrders);
+        for (final doc in deletedDocs) {
+          if (_deletedUuidsCache.add(doc.id)) anyRemoteChange = true;
+          await dao.deleteOrderByUuid(doc.id);
         }
-        await pushOrder(o);
+
+        // 2. Pengguna
+        final userDocs = await rest.listDocuments(_colUsers);
+        for (final doc in userDocs) {
+          await _applyRemoteUser(doc.data);
+        }
+
+        // 3. Service orders
+        final orderDocs = await rest.listDocuments(_colOrders);
+        for (final doc in orderDocs) {
+          if (_deletedUuidsCache.contains(doc.id)) continue;
+          final changed = await _applyRemoteOrder(doc.id, doc.data);
+          if (changed) anyRemoteChange = true;
+        }
+
+        // 4. Service logs
+        final logDocs = await rest.listDocuments(_colLogs);
+        for (final doc in logDocs) {
+          await _applyRemoteLog(doc.id, doc.data);
+        }
+      } else {
+        // 1. Cek tombstone hapus terlebih dahulu agar data terhapus tidak muncul lagi.
+        final deletedSnap = await _firestore.collection(_colDeletedOrders).get();
+        for (final doc in deletedSnap.docs) {
+          _deletedUuidsCache.add(doc.id);
+          await dao.deleteOrderByUuid(doc.id);
+        }
+
+        // 2. Tarik seluruh pengguna cloud -> lokal.
+        final usersSnap = await _firestore.collection(_colUsers).get();
+        for (final doc in usersSnap.docs) {
+          await _applyRemoteUser(doc.data());
+        }
+
+        // 3. Tarik seluruh service_orders cloud -> lokal.
+        final ordersSnap = await _firestore.collection(_colOrders).get();
+        for (final doc in ordersSnap.docs) {
+          if (_deletedUuidsCache.contains(doc.id)) continue;
+          final changed = await _applyRemoteOrder(doc.id, doc.data());
+          if (changed) anyRemoteChange = true;
+        }
+
+        // 4. Tarik seluruh service_logs cloud -> lokal.
+        final logsSnap = await _firestore.collection(_colLogs).get();
+        for (final doc in logsSnap.docs) {
+          await _applyRemoteLog(doc.id, doc.data());
+        }
       }
 
-      final localLogs = await dao.getAllLogs();
-      for (final l in localLogs) {
-        if (_deletedUuidsCache.contains(l.serviceOrderUuid)) continue;
-        await pushLog(l);
+      // 5. Dorong seluruh pengguna lokal & service_orders (pada startup/manual sync).
+      if (pushAllLocal) {
+        final localUsers = await _db.select(_db.users).get();
+        for (final u in localUsers) {
+          await pushUser(u);
+        }
+
+        final localOrders = await dao.getAllOrders();
+        for (final o in localOrders) {
+          if (_deletedUuidsCache.contains(o.syncUuid)) {
+            await dao.deleteOrderByUuid(o.syncUuid);
+            continue;
+          }
+          await pushOrder(o);
+        }
+
+        final localLogs = await dao.getAllLogs();
+        for (final l in localLogs) {
+          if (_deletedUuidsCache.contains(l.serviceOrderUuid)) continue;
+          await pushLog(l);
+        }
       }
 
-      await _resyncAlarms();
-      _notifyChangedSafe();
+      if (anyRemoteChange || pushAllLocal) {
+        await _resyncAlarms();
+        _notifyChangedSafe();
+      }
 
       _setStatus(
         CloudSyncStatus(
           available: true,
           syncing: false,
           lastSyncedAt: DateTime.now(),
-          message: 'Tersinkron real-time dengan cloud',
+          message: _useRestMode
+              ? 'Tersinkron via Firestore REST v1 (Produksi)'
+              : 'Tersinkron real-time dengan cloud',
         ),
       );
     } catch (e) {
@@ -405,24 +489,32 @@ class CloudSyncService {
           message: 'Gagal sinkron sementara (mode offline aktif)',
         ),
       );
+    } finally {
+      _syncInFlight = false;
     }
   }
 
   /// Unggah satu pengguna (Admin/Karyawan) ke koleksi `users`.
   Future<void> pushUser(User user) async {
     if (!_firebaseReady) return;
+    final payload = {
+      'name': user.name,
+      'role': user.role,
+      'pinHash': user.pinHash,
+      'isActive': user.isActive,
+      'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+      'deviceId': _deviceId,
+    };
     try {
-      await _firestore.collection(_colUsers).doc(user.pinHash).set(
-        {
-          'name': user.name,
-          'role': user.role,
-          'pinHash': user.pinHash,
-          'isActive': user.isActive,
-          'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
-          'deviceId': _deviceId,
-        },
-        SetOptions(merge: true),
-      );
+      if (_useRestMode) {
+        await _ensureRestClient()
+            .setDocumentMerge(_colUsers, user.pinHash, payload);
+      } else {
+        await _firestore
+            .collection(_colUsers)
+            .doc(user.pinHash)
+            .set(payload, SetOptions(merge: true));
+      }
     } catch (e) {
       debugPrint('pushUser error: $e');
     }
@@ -431,48 +523,54 @@ class CloudSyncService {
   /// Unggah satu data servis ke koleksi `service_orders`.
   Future<void> pushOrder(ServiceOrder order) async {
     if (!_firebaseReady) return;
+    final payload = {
+      'syncUuid': order.syncUuid,
+      'serviceCode': order.serviceCode,
+      'customerName': order.customerName,
+      'customerPhone': order.customerPhone,
+      'deviceType': order.deviceType,
+      'brandModel': order.brandModel,
+      'serialNumber': order.serialNumber,
+      'accessories': order.accessories,
+      'physicalCondition': order.physicalCondition,
+      'complaint': order.complaint,
+      'diagnosis': order.diagnosis,
+      'repairAction': order.repairAction,
+      'status': order.status,
+      'cancelReason': order.cancelReason,
+      'cancelNote': order.cancelNote,
+      'estimatedCost': order.estimatedCost,
+      'finalCost': order.finalCost,
+      'internalCost': order.internalCost,
+      'paymentMethod': order.paymentMethod,
+      'technicianName': order.technicianName,
+      'receivedByName': order.receivedByName,
+      'pickedUpBy': order.pickedUpBy,
+      'notes': order.notes,
+      'receivedAtMs': order.receivedAt.millisecondsSinceEpoch,
+      'checkStartedAtMs': order.checkStartedAt?.millisecondsSinceEpoch,
+      'checkAlarmAtMs': order.checkAlarmAt?.millisecondsSinceEpoch,
+      'checkFollowupAtMs': order.checkFollowupAt?.millisecondsSinceEpoch,
+      'workStartedAtMs': order.workStartedAt?.millisecondsSinceEpoch,
+      'workDeadlineAtMs': order.workDeadlineAt?.millisecondsSinceEpoch,
+      'completedAtMs': order.completedAt?.millisecondsSinceEpoch,
+      'pickupDeadlineAtMs': order.pickupDeadlineAt?.millisecondsSinceEpoch,
+      'pickedUpAtMs': order.pickedUpAt?.millisecondsSinceEpoch,
+      'cancelledAtMs': order.cancelledAt?.millisecondsSinceEpoch,
+      'createdAtMs': order.createdAt.millisecondsSinceEpoch,
+      'updatedAtMs': order.updatedAt.millisecondsSinceEpoch,
+      'deviceId': _deviceId,
+    };
     try {
-      await _firestore.collection(_colOrders).doc(order.syncUuid).set(
-        {
-          'syncUuid': order.syncUuid,
-          'serviceCode': order.serviceCode,
-          'customerName': order.customerName,
-          'customerPhone': order.customerPhone,
-          'deviceType': order.deviceType,
-          'brandModel': order.brandModel,
-          'serialNumber': order.serialNumber,
-          'accessories': order.accessories,
-          'physicalCondition': order.physicalCondition,
-          'complaint': order.complaint,
-          'diagnosis': order.diagnosis,
-          'repairAction': order.repairAction,
-          'status': order.status,
-          'cancelReason': order.cancelReason,
-          'cancelNote': order.cancelNote,
-          'estimatedCost': order.estimatedCost,
-          'finalCost': order.finalCost,
-          'internalCost': order.internalCost,
-          'paymentMethod': order.paymentMethod,
-          'technicianName': order.technicianName,
-          'receivedByName': order.receivedByName,
-          'pickedUpBy': order.pickedUpBy,
-          'notes': order.notes,
-          'receivedAtMs': order.receivedAt.millisecondsSinceEpoch,
-          'checkStartedAtMs': order.checkStartedAt?.millisecondsSinceEpoch,
-          'checkAlarmAtMs': order.checkAlarmAt?.millisecondsSinceEpoch,
-          'checkFollowupAtMs': order.checkFollowupAt?.millisecondsSinceEpoch,
-          'workStartedAtMs': order.workStartedAt?.millisecondsSinceEpoch,
-          'workDeadlineAtMs': order.workDeadlineAt?.millisecondsSinceEpoch,
-          'completedAtMs': order.completedAt?.millisecondsSinceEpoch,
-          'pickupDeadlineAtMs': order.pickupDeadlineAt?.millisecondsSinceEpoch,
-          'pickedUpAtMs': order.pickedUpAt?.millisecondsSinceEpoch,
-          'cancelledAtMs': order.cancelledAt?.millisecondsSinceEpoch,
-          'createdAtMs': order.createdAt.millisecondsSinceEpoch,
-          'updatedAtMs': order.updatedAt.millisecondsSinceEpoch,
-          'deviceId': _deviceId,
-        },
-        SetOptions(merge: true),
-      );
+      if (_useRestMode) {
+        await _ensureRestClient()
+            .setDocumentMerge(_colOrders, order.syncUuid, payload);
+      } else {
+        await _firestore
+            .collection(_colOrders)
+            .doc(order.syncUuid)
+            .set(payload, SetOptions(merge: true));
+      }
     } catch (e) {
       debugPrint('pushOrder error: $e');
     }
@@ -481,45 +579,66 @@ class CloudSyncService {
   /// Unggah satu log perubahan status ke `service_logs`.
   Future<void> pushLog(ServiceLog log) async {
     if (!_firebaseReady) return;
+    final payload = {
+      'syncUuid': log.syncUuid,
+      'serviceOrderUuid': log.serviceOrderUuid,
+      'serviceCode': log.serviceCode,
+      'fromStatus': log.fromStatus,
+      'toStatus': log.toStatus,
+      'actorName': log.actorName,
+      'actorRole': log.actorRole,
+      'note': log.note,
+      'createdAtMs': log.createdAt.millisecondsSinceEpoch,
+      'deviceId': _deviceId,
+    };
     try {
-      await _firestore.collection(_colLogs).doc(log.syncUuid).set(
-        {
-          'syncUuid': log.syncUuid,
-          'serviceOrderUuid': log.serviceOrderUuid,
-          'serviceCode': log.serviceCode,
-          'fromStatus': log.fromStatus,
-          'toStatus': log.toStatus,
-          'actorName': log.actorName,
-          'actorRole': log.actorRole,
-          'note': log.note,
-          'createdAtMs': log.createdAt.millisecondsSinceEpoch,
-          'deviceId': _deviceId,
-        },
-        SetOptions(merge: true),
-      );
+      if (_useRestMode) {
+        await _ensureRestClient()
+            .setDocumentMerge(_colLogs, log.syncUuid, payload);
+      } else {
+        await _firestore
+            .collection(_colLogs)
+            .doc(log.syncUuid)
+            .set(payload, SetOptions(merge: true));
+      }
     } catch (e) {
       debugPrint('pushLog error: $e');
     }
   }
 
-  /// Hapus data servis di Firestore + tulis tombstone agar ikut terhapus di HP ke-2.
+  /// Hapus data servis di Firestore + tulis tombstone agar ikut terhapus di HP & PC.
   Future<void> deleteOrderRemote(String syncUuid) async {
     if (!_firebaseReady) return;
     _deletedUuidsCache.add(syncUuid);
+    final tombstone = {
+      'syncUuid': syncUuid,
+      'deletedAtMs': DateTime.now().millisecondsSinceEpoch,
+      'deviceId': _deviceId,
+    };
     try {
-      await _firestore.collection(_colDeletedOrders).doc(syncUuid).set({
-        'syncUuid': syncUuid,
-        'deletedAtMs': DateTime.now().millisecondsSinceEpoch,
-        'deviceId': _deviceId,
-      });
-      await _firestore.collection(_colOrders).doc(syncUuid).delete();
+      if (_useRestMode) {
+        final rest = _ensureRestClient();
+        await rest.setDocumentMerge(_colDeletedOrders, syncUuid, tombstone);
+        await rest.deleteDocument(_colOrders, syncUuid);
+        await rest.deleteDocumentsWhereEquals(
+          collection: _colLogs,
+          fieldName: 'serviceOrderUuid',
+          value: syncUuid,
+        );
+      } else {
+        await _firestore
+            .collection(_colDeletedOrders)
+            .doc(syncUuid)
+            .set(tombstone);
+        await _firestore.collection(_colOrders).doc(syncUuid).delete();
 
-      final logQuery = await _firestore
-          .collection(_colLogs)
-          .where('serviceOrderUuid', isEqualTo: syncUuid)
-          .get();
-      for (final doc in logQuery.docs) {
-        await doc.reference.delete();
+        final logQuery = await _firestore
+            .collection(_colLogs)
+            .where('serviceOrderUuid', isEqualTo: syncUuid)
+            .get();
+        for (final doc in logQuery.docs) {
+          await doc.reference.delete();
+        }
       }
     } catch (e) {
       debugPrint('deleteOrderRemote error: $e');
@@ -723,6 +842,8 @@ class CloudSyncService {
   }
 
   void dispose() {
+    _windowsPollTimer?.cancel();
+    _restClient?.dispose();
     for (final sub in _subs) {
       sub.cancel();
     }
