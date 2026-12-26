@@ -45,12 +45,14 @@ jobs:
         env:
           TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          $stage = "dist/CV-Artha-Techno-$env:TAG_NAME"
+          $ver = $env:TAG_NAME -replace '^windows-', ''
+          $stage = "dist/CV-Artha-Techno-Windows-$ver"
+          $zip = "dist/CV-Artha-Techno-Windows-$ver-portable.zip"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "build/windows/x64/runner/Release/cv_artha_techno_stok.exe" $stage
           Copy-Item "build/windows/x64/runner/Release/*.dll" $stage
           Copy-Item "build/windows/x64/runner/Release/data" "$stage/data" -Recurse
-          Compress-Archive -Path "$stage/*" -DestinationPath "dist/CV-Artha-Techno-$env:TAG_NAME-portable.zip" -Force
+          Compress-Archive -Path "$stage/*" -DestinationPath $zip -Force
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -58,11 +60,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          $zip = "dist/CV-Artha-Techno-$env:TAG_NAME-portable.zip"
-          gh release view $env:TAG_NAME *> $null
+          $ver = $env:TAG_NAME -replace '^windows-', ''
+          $assetName = "CV-Artha-Techno-Windows-$ver-portable.zip"
+          $zip = "dist/$assetName"
+          $releaseJson = gh release view $env:TAG_NAME --json assets 2>$null
           if ($LASTEXITCODE -eq 0) {
-            Write-Host "Release $env:TAG_NAME sudah ada, mengunggah ulang asset portable ZIP..."
+            Write-Host "Release $env:TAG_NAME sudah ada, memperbarui asset $assetName..."
+            $existing = ($releaseJson | ConvertFrom-Json).assets | Where-Object { $_.name -ieq $assetName }
+            foreach ($a in $existing) {
+              gh release delete-asset $env:TAG_NAME $a.name --yes
+            }
             gh release upload $env:TAG_NAME $zip --clobber
           } else {
-            gh release create $env:TAG_NAME $zip --title "CV Artha Techno $env:TAG_NAME" --latest --generate-notes
+            gh release create $env:TAG_NAME $zip --title "CV Artha Techno Windows $ver" --latest --generate-notes
           }
