@@ -18,8 +18,24 @@ import '../../services/presentation/widgets/service_card.dart';
 import '../../services/providers/services_provider.dart';
 
 /// Halaman utama (Beranda) aplikasi proses servis CV Artha Techno.
-class DashboardPage extends ConsumerWidget {
+class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
+
+  @override
+  ConsumerState<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends ConsumerState<DashboardPage> {
+  String? _autoPromptedVersion;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _maybeAutoPopupUpdate(ref.read(appUpdateProvider).valueOrNull);
+    });
+  }
 
   Future<void> _refreshDashboard(BuildContext context, WidgetRef ref) async {
     final results = await Future.wait<Object?>([
@@ -33,10 +49,7 @@ class DashboardPage extends ConsumerWidget {
     if (!context.mounted) return;
     final updateInfo = results[1] as AppUpdateInfo?;
     if (updateInfo != null) {
-      showAppSnackBar(
-        context,
-        'Pembaruan ${updateInfo.tagName} tersedia! Ketuk banner biru di atas.',
-      );
+      await showUpdateDialog(context, updateInfo);
     } else {
       showAppSnackBar(
         context,
@@ -45,8 +58,23 @@ class DashboardPage extends ConsumerWidget {
     }
   }
 
+  void _maybeAutoPopupUpdate(AppUpdateInfo? info) {
+    if (!PlatformInfo.isWindows || info == null) return;
+    if (_autoPromptedVersion == info.tagName) return;
+    _autoPromptedVersion = info.tagName;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showUpdateDialog(context, info);
+    });
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    // Otomatis munculkan pop-up update di Dashboard Windows bila ada rilis windows-v* baru.
+    ref.listen<AsyncValue<AppUpdateInfo?>>(appUpdateProvider, (_, next) {
+      _maybeAutoPopupUpdate(next.valueOrNull);
+    });
+
     final user = ref.watch(currentUserProvider);
     final summaryAsync = ref.watch(serviceDashboardSummaryProvider);
     final alarmsAsync = ref.watch(activeServiceAlarmsProvider);
@@ -103,8 +131,8 @@ class DashboardPage extends ConsumerWidget {
             100,
           ),
           children: [
-          // Banner biru auto-update dari GitHub Releases (khusus Android APK)
-          if (!PlatformInfo.isWindows) const UpdateBannerCard(),
+          // Banner biru auto-update dari GitHub Releases (Android APK & Windows Setup)
+          const UpdateBannerCard(),
 
           // Banner peringatan bila ada servis lewat batas alarm
           summaryAsync.maybeWhen(

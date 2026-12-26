@@ -10,7 +10,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Informasi pembaruan aplikasi dari GitHub Releases.
+import '../utils/platform_info.dart';
+import 'windows_desktop_service.dart';
+
+/// Informasi pembaruan aplikasi dari GitHub Releases (Android APK & Windows Setup).
 class AppUpdateInfo {
   const AppUpdateInfo({
     required this.currentVersion,
@@ -19,6 +22,7 @@ class AppUpdateInfo {
     required this.releaseNotes,
     required this.apkUrl,
     required this.apkSizeBytes,
+    this.isWindowsInstaller = false,
   });
 
   final String currentVersion;
@@ -27,6 +31,7 @@ class AppUpdateInfo {
   final String releaseNotes;
   final String apkUrl;
   final int apkSizeBytes;
+  final bool isWindowsInstaller;
 
   String get formattedSize {
     if (apkSizeBytes <= 0) return '';
@@ -65,31 +70,40 @@ final installedVersionProvider = FutureProvider<String>((ref) async {
   }
 });
 
-/// Layanan cek & unduh pembaruan APK otomatis langsung dari GitHub Releases.
+/// Layanan cek & unduh pembaruan otomatis langsung dari GitHub Releases:
+/// - **Android:** `Artha-Techno-Aplikasi-Stok-Barang` (`.apk`)
+/// - **Windows:** `Artha-Techno-APK-Windows` (`windows-v*`, `Setup*.exe`)
 class AppUpdateService {
   AppUpdateService._();
   static final AppUpdateService instance = AppUpdateService._();
 
   static const String githubOwner = 'fallenvayuu';
   static const String githubRepo = 'Artha-Techno-Aplikasi-Stok-Barang';
+  static const String windowsGithubRepo = 'Artha-Techno-APK-Windows';
 
   static Uri get _latestReleaseUri => Uri.parse(
         'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest',
       );
 
+  static Uri get _windowsReleasesUri => Uri.parse(
+        'https://api.github.com/repos/$githubOwner/$windowsGithubRepo/releases?per_page=10',
+      );
+
   http.Client? _activeClient;
   bool _cancelled = false;
 
-  /// Membatalkan unduhan APK yang sedang berlangsung.
+  /// Membatalkan unduhan yang sedang berlangsung.
   void cancelDownload() {
     _cancelled = true;
     _activeClient?.close();
     _activeClient = null;
   }
 
-  /// Mengecek apakah ada versi APK baru di GitHub Releases.
+  /// Mengecek apakah ada versi baru di GitHub Releases (Android & Windows).
   Future<AppUpdateInfo?> checkForUpdate() async {
-    if (kIsWeb || !Platform.isAndroid) return null;
+    if (kIsWeb || PlatformInfo.isFlutterTest) return null;
+    if (PlatformInfo.isWindows) return _checkForWindowsUpdate();
+    if (!PlatformInfo.isAndroid) return null;
 
     final client = http.Client();
     try {
@@ -144,14 +158,93 @@ class AppUpdateService {
     }
   }
 
-  /// Mengunduh file APK dengan progres ter-throttle (agar UI tidak freeze),
-  /// deteksi macet (timeout), dukungan batal, lalu membuka installer Android.
+  Future<AppUpdateInfo?> _checkForWindowsUpdate() async {
+    final client = http.Client();
+    try {
+      final pkg = await PackageInfo.fromPlatform();
+      final currentVersion = _normalizeVersion(pkg.version);
+
+      final response = await client.get(
+        _windowsReleasesUri,
+        headers: const {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 12));
+
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) return null;
+
+      for (final raw in decoded) {
+        if (raw is! Map) continue;
+        final release = Map<String, dynamic>.from(raw);
+        if (release['draft'] == true || release['prerelease'] == true) {
+          continue;
+        }
+        final tagName = (release['tag_name'] ?? '').toString().trim();
+        if (!tagName.toLowerCase().startsWith('windows-v')) continue;
+
+        final latestVersion = _normalizeVersion(tagName);
+        if (latestVersion.isEmpty ||
+            !_isNewerVersion(latestVersion, currentVersion)) {
+          continue;
+        }
+
+        final assets = (release['assets'] as List<dynamic>? ?? const []);
+        String? installerUrl;
+        int installerSize = 0;
+
+        for (final rawAsset in assets) {
+          final asset = rawAsset as Map<String, dynamic>;
+          final name = (asset['name'] ?? '').toString().toLowerCase();
+          if (name.endsWith('.exe') && name.contains('setup')) {
+            installerUrl = (asset['browser_download_url'] ?? '').toString();
+            installerSize = (asset['size'] as num?)?.toInt() ?? 0;
+            break;
+          }
+        }
+        // Fallback: ambil file .exe pertama bila tidak ada kata "setup"
+        if (installerUrl == null) {
+          for (final rawAsset in assets) {
+            final asset = rawAsset as Map<String, dynamic>;
+            final name = (asset['name'] ?? '').toString().toLowerCase();
+            if (name.endsWith('.exe')) {
+              installerUrl = (asset['browser_download_url'] ?? '').toString();
+              installerSize = (asset['size'] as num?)?.toInt() ?? 0;
+              break;
+            }
+          }
+        }
+
+        if (installerUrl == null || installerUrl.isEmpty) continue;
+
+        return AppUpdateInfo(
+          currentVersion: currentVersion,
+          latestVersion: latestVersion,
+          tagName: tagName,
+          releaseNotes: (release['body'] ?? '').toString().trim(),
+          apkUrl: installerUrl,
+          apkSizeBytes: installerSize,
+          isWindowsInstaller: true,
+        );
+      }
+      return null;
+    } catch (e) {
+      debugPrint('Cek update Windows gagal: $e');
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Mengunduh file APK (Android) atau installer `.exe` (Windows) dengan progres,
+  /// timeout, dukungan batal, lalu menjalankan installer otomatis.
   Future<void> downloadAndInstall(
     AppUpdateInfo info, {
     required void Function(double progress, int received, int total) onProgress,
   }) async {
-    if (kIsWeb || !Platform.isAndroid) {
-      throw UnsupportedError('Pembaruan APK otomatis hanya tersedia di Android.');
+    if (kIsWeb || (!PlatformInfo.isAndroid && !PlatformInfo.isWindows)) {
+      throw UnsupportedError(
+        'Pembaruan otomatis hanya tersedia di Android dan Windows.',
+      );
     }
     cancelDownload();
     _cancelled = false;
@@ -160,14 +253,14 @@ class AppUpdateService {
     _activeClient = client;
 
     IOSink? sink;
-    File? apkFile;
+    File? targetFile;
 
     try {
       final request = http.Request('GET', Uri.parse(info.apkUrl))
         ..followRedirects = true
         ..maxRedirects = 6
         ..headers['Accept'] = 'application/octet-stream'
-        ..headers['User-Agent'] = 'ArthaTechnoStokUpdater/1.0';
+        ..headers['User-Agent'] = 'ArthaTechnoUpdater/1.1';
 
       final streamed = await client.send(request).timeout(
             const Duration(seconds: 25),
@@ -177,7 +270,9 @@ class AppUpdateService {
           );
 
       if (streamed.statusCode != 200) {
-        throw StateError('Gagal mengunduh APK (HTTP ${streamed.statusCode}).');
+        throw StateError(
+          'Gagal mengunduh update (HTTP ${streamed.statusCode}).',
+        );
       }
 
       final total = (streamed.contentLength != null && streamed.contentLength! > 0)
@@ -185,12 +280,16 @@ class AppUpdateService {
           : info.apkSizeBytes;
 
       final dir = await getTemporaryDirectory();
-      apkFile = File(p.join(dir.path, 'artha_techno_update_${info.latestVersion}.apk'));
-      if (await apkFile.exists()) {
-        await apkFile.delete();
+      final ext = info.isWindowsInstaller ? 'exe' : 'apk';
+      final prefix = info.isWindowsInstaller
+          ? 'CV-Artha-Techno-Windows-Setup-v'
+          : 'artha_techno_update_';
+      targetFile = File(p.join(dir.path, '$prefix${info.latestVersion}.$ext'));
+      if (await targetFile.exists()) {
+        await targetFile.delete();
       }
 
-      sink = apkFile.openWrite();
+      sink = targetFile.openWrite();
       int received = 0;
       var lastEmit = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -199,7 +298,7 @@ class AppUpdateService {
         onTimeout: (eventSink) {
           eventSink.addError(
             TimeoutException(
-              'Unduhan terhenti (koneksi lambat/putus). Ketuk Coba Lagi.',
+              'Unduhan terhenti (koneksi lambat/putus). Klik Coba Lagi.',
             ),
           );
         },
@@ -231,18 +330,32 @@ class AppUpdateService {
         throw StateError('Unduhan dibatalkan.');
       }
 
-      final fileSize = await apkFile.length();
+      final fileSize = await targetFile.length();
       if (fileSize < 1024 * 1024) {
-        throw StateError('File APK tidak lengkap atau rusak. Silakan coba lagi.');
+        throw StateError('File update tidak lengkap atau rusak. Silakan coba lagi.');
       }
       if (total > 0 && fileSize < (total * 0.98)) {
-        throw StateError('Unduhan APK belum selesai penuh. Silakan coba lagi.');
+        throw StateError('Unduhan belum selesai penuh. Silakan coba lagi.');
       }
 
       onProgress(1.0, fileSize, total > 0 ? total : fileSize);
 
+      if (info.isWindowsInstaller) {
+        await Process.start(
+          targetFile.path,
+          const ['/CLOSEAPPLICATIONS', '/FORCECLOSEAPPLICATIONS'],
+          mode: ProcessStartMode.detached,
+        );
+        // Tutup aplikasi saat ini agar installer dapat memperbarui file dengan bersih.
+        Future<void>.delayed(
+          const Duration(milliseconds: 500),
+          () => WindowsDesktopService.instance.exitApplication(),
+        );
+        return;
+      }
+
       final result = await OpenFilex.open(
-        apkFile.path,
+        targetFile.path,
         type: 'application/vnd.android.package-archive',
       );
       if (result.type != ResultType.done) {
@@ -256,9 +369,9 @@ class AppUpdateService {
           await sink.close();
         } catch (_) {}
       }
-      if (apkFile != null && await apkFile.exists()) {
+      if (targetFile != null && await targetFile.exists()) {
         try {
-          await apkFile.delete();
+          await targetFile.delete();
         } catch (_) {}
       }
       rethrow;
@@ -271,7 +384,12 @@ class AppUpdateService {
   }
 
   String _normalizeVersion(String raw) {
-    return raw.trim().replaceFirst(RegExp(r'^[vV]'), '').split('+').first;
+    return raw
+        .trim()
+        .replaceFirst(RegExp(r'^windows-', caseSensitive: false), '')
+        .replaceFirst(RegExp(r'^[vV]'), '')
+        .split('+')
+        .first;
   }
 
   bool _isNewerVersion(String latest, String current) {

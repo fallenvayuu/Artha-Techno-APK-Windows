@@ -139,7 +139,9 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
         Navigator.of(context).pop();
         showAppSnackBar(
           context,
-          'Installer dibuka. Ketuk "Update / Instal" untuk memperbarui aplikasi.',
+          widget.info.isWindowsInstaller
+              ? 'Installer Windows dibuka. Aplikasi akan ditutup agar pembaruan berjalan bersih.'
+              : 'Installer dibuka. Ketuk "Update / Instal" untuk memperbarui aplikasi.',
         );
       }
     } catch (e) {
@@ -217,9 +219,11 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
                   color: Colors.amber.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
-                  'Tips: Jika muncul "paket bentrok", hapus versi lama sekali saja (data di cloud tetap aman), lalu pasang APK ini.',
-                  style: TextStyle(fontSize: 11.5),
+                child: Text(
+                  info.isWindowsInstaller
+                      ? 'Info: Installer Windows akan memperbarui aplikasi secara otomatis. Database lokal SQLite tetap aman & tidak dihapus.'
+                      : 'Tips: Jika muncul "paket bentrok", hapus versi lama sekali saja (data di cloud tetap aman), lalu pasang APK ini.',
+                  style: const TextStyle(fontSize: 11.5),
                 ),
               ),
               if (_downloading) ...[

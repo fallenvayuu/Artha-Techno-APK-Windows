@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/dashboard/presentation/dashboard_page.dart';
+import '../../features/printer/presentation/printer_settings_page.dart';
+import '../../features/printer/providers/printer_provider.dart';
 import '../../features/reports/presentation/reports_page.dart';
 import '../../features/services/presentation/schedule_alarms_page.dart';
 import '../../features/services/presentation/service_form_page.dart';
@@ -18,12 +20,12 @@ import 'confirm_dialog.dart';
 const double kWideLayoutBreakpoint = 900;
 
 /// Indeks tab navigasi utama yang dapat dikontrol dari halaman lain:
-/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan | 4: Laporan (khusus sidebar lebar)
+/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan | 4: Laporan | 5: Printer Kassen DT-369 (sidebar lebar)
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
 /// Shell navigasi utama aplikasi proses servis CV Artha Techno.
 /// - Layar sempit (< 900 px / HP Android): tetap NavigationBar bawah + FAB.
-/// - Layar lebar (>= 900 px / PC Windows): sidebar kiri permanen dengan akses Laporan.
+/// - Layar lebar (>= 900 px / PC Windows): sidebar kiri permanen dengan akses Laporan & Printer.
 class AppScaffold extends ConsumerWidget {
   const AppScaffold({super.key});
 
@@ -33,6 +35,7 @@ class AppScaffold extends ConsumerWidget {
     ScheduleAlarmsPage(),
     SettingsPage(),
     ReportsPage(),
+    PrinterSettingsPage(),
   ];
 
   @override
@@ -121,6 +124,7 @@ class _DesktopSidebar extends ConsumerWidget {
             .valueOrNull
             ?.overdueCount ??
         0;
+    final failedPrintCount = ref.watch(failedPrintRecordsProvider).length;
 
     return Container(
       width: 248,
@@ -233,6 +237,14 @@ class _DesktopSidebar extends ConsumerWidget {
                   label: 'Laporan Excel/PDF',
                   selected: selectedIndex == 4,
                   onTap: () => ref.read(navIndexProvider.notifier).state = 4,
+                ),
+                _SidebarNavTile(
+                  icon: Icons.print_outlined,
+                  selectedIcon: Icons.print_rounded,
+                  label: 'Printer Kassen DT-369',
+                  selected: selectedIndex == 5,
+                  badgeCount: failedPrintCount,
+                  onTap: () => ref.read(navIndexProvider.notifier).state = 5,
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),

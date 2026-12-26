@@ -16,6 +16,7 @@ import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/update_banner.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../printer/presentation/printer_settings_page.dart';
 import '../../reports/presentation/reports_page.dart';
 import '../../services/presentation/widgets/tone_picker_sheet.dart';
 import '../../services/providers/windows_alarm_monitor.dart';
@@ -135,6 +136,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const ReportsPage()),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.print_outlined),
+                  title: const Text('Printer Thermal Kassen DT-369'),
+                  subtitle: const Text(
+                    'USB Spooler, Bluetooth COM, kalibrasi, PDF 80 mm & reprint',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PrinterSettingsPage(),
+                      ),
                     );
                   },
                 ),
@@ -504,37 +521,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Card(
             child: Column(
               children: [
-                if (!PlatformInfo.isWindows) ...[
-                  ListTile(
-                    leading: const Icon(Icons.system_update_rounded),
-                    title: const Text('Cek Pembaruan Aplikasi'),
-                    subtitle: Text(
-                      'Versi terpasang: v${ref.watch(installedVersionProvider).valueOrNull ?? '1.0.0'} • GitHub Releases',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () async {
-                      final info =
-                          await AppUpdateService.instance.checkForUpdate();
-                      if (!mounted) return;
-                      if (info == null) {
-                        showAppSnackBar(
-                          context,
-                          'Aplikasi sudah menggunakan versi terbaru.',
-                        );
-                      } else {
-                        ref.invalidate(appUpdateProvider);
-                        await showUpdateDialog(context, info);
-                      }
-                    },
+                ListTile(
+                  leading: const Icon(Icons.system_update_rounded),
+                  title: const Text('Cek Pembaruan Aplikasi'),
+                  subtitle: Text(
+                    'Versi terpasang: v${ref.watch(installedVersionProvider).valueOrNull ?? '1.1.0'} • GitHub Releases',
                   ),
-                  const Divider(height: 1),
-                ],
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final info =
+                        await AppUpdateService.instance.checkForUpdate();
+                    if (!mounted) return;
+                    if (info == null) {
+                      showAppSnackBar(
+                        context,
+                        'Aplikasi sudah menggunakan versi terbaru.',
+                      );
+                    } else {
+                      ref.invalidate(appUpdateProvider);
+                      await showUpdateDialog(context, info);
+                    }
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.info_outline_rounded),
                   title: const Text(AppConstants.appName),
                   subtitle: Text(
                     PlatformInfo.isWindows
-                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.0.0'})\n'
+                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.1.0'})\n'
                             'Database lokal SQLite (Drift) tetap aman • Catatan: Firebase di Windows masih berstatus dev/testing (bukan SLA produksi).'
                         : 'Tracking Proses Servis & Alarm Otomatis\nDatabase SQLite (Drift) + Firebase Cloud Sync • Rupiah (IDR)',
                   ),

@@ -12,6 +12,7 @@ import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../printer/presentation/widgets/print_receipt_dialog.dart';
 import '../providers/services_provider.dart';
 import 'service_form_page.dart';
 
@@ -606,6 +607,11 @@ class _ServiceDetailBody extends ConsumerWidget {
       appBar: AppBar(
         title: Text(order.serviceCode),
         actions: [
+          IconButton(
+            tooltip: 'Cetak Nota / PDF 80 mm',
+            icon: const Icon(Icons.print_outlined),
+            onPressed: () => showPrintReceiptDialog(context, order: order),
+          ),
           IconButton(
             tooltip: 'Edit Data Servis',
             icon: const Icon(Icons.edit_outlined),
