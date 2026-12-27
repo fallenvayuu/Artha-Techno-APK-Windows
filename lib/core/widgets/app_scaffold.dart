@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/archive/presentation/legacy_archive_page.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/printer/presentation/printer_settings_page.dart';
@@ -14,18 +15,19 @@ import '../../features/settings/presentation/settings_page.dart';
 import '../constants/app_constants.dart';
 import '../services/cloud_sync_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_info.dart';
 import 'confirm_dialog.dart';
 
 /// Breakpoint responsif untuk tata letak layar lebar (Windows / tablet landscape).
 const double kWideLayoutBreakpoint = 900;
 
 /// Indeks tab navigasi utama yang dapat dikontrol dari halaman lain:
-/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan | 4: Laporan | 5: Printer Kassen DT-369 (sidebar lebar)
+/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan | 4: Laporan | 5: Printer Kassen DT-369 | 6: Arsip Lama (khusus Windows)
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
 /// Shell navigasi utama aplikasi proses servis CV Artha Techno.
 /// - Layar sempit (< 900 px / HP Android): tetap NavigationBar bawah + FAB.
-/// - Layar lebar (>= 900 px / PC Windows): sidebar kiri permanen dengan akses Laporan & Printer.
+/// - Layar lebar (>= 900 px / PC Windows): sidebar kiri permanen dengan akses Laporan, Printer & Arsip Lama.
 class AppScaffold extends ConsumerWidget {
   const AppScaffold({super.key});
 
@@ -36,6 +38,7 @@ class AppScaffold extends ConsumerWidget {
     SettingsPage(),
     ReportsPage(),
     PrinterSettingsPage(),
+    LegacyArchivePage(),
   ];
 
   @override
@@ -246,6 +249,14 @@ class _DesktopSidebar extends ConsumerWidget {
                   badgeCount: failedPrintCount,
                   onTap: () => ref.read(navIndexProvider.notifier).state = 5,
                 ),
+                if (PlatformInfo.isWindows)
+                  _SidebarNavTile(
+                    icon: Icons.archive_outlined,
+                    selectedIcon: Icons.archive_rounded,
+                    label: 'Arsip Lama',
+                    selected: selectedIndex == 6,
+                    onTap: () => ref.read(navIndexProvider.notifier).state = 6,
+                  ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                   child: Divider(height: 1),

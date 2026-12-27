@@ -89,6 +89,65 @@ class ServiceLogs extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+/// Tabel arsip pelanggan dari impor MySQL lama (khusus Windows, TIDAK disinkron ke Firestore/HP).
+class ArchiveCustomers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get code => text().unique()(); // pelanggan.kode
+  TextColumn get name => text().withDefault(const Constant(''))();
+  TextColumn get address => text().withDefault(const Constant(''))();
+  TextColumn get phone => text().withDefault(const Constant(''))();
+  TextColumn get area => text().withDefault(const Constant(''))();
+  TextColumn get sales => text().withDefault(const Constant(''))();
+  DateTimeColumn get importedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Tabel arsip servis dari impor MySQL lama (khusus Windows, TIDAK disinkron ke Firestore/HP,
+/// dan TIDAK memicu alarm). Kode lama (`SRV-...`) dipertahankan apa adanya.
+class ArchiveServices extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get serviceCode => text().unique()(); // servis.kode
+  DateTimeColumn get serviceDate => dateTime().nullable()(); // tanggal + jam
+  TextColumn get customerCode => text().withDefault(const Constant(''))(); // kode_pelanggan
+  TextColumn get customerName => text().withDefault(const Constant(''))();
+  TextColumn get customerAddress => text().withDefault(const Constant(''))();
+  TextColumn get customerPhone => text().withDefault(const Constant(''))();
+  TextColumn get brand => text().withDefault(const Constant(''))(); // servis.barang (merek)
+  TextColumn get modelType => text().withDefault(const Constant(''))(); // servis.type
+  TextColumn get serialOrImei => text().withDefault(const Constant(''))(); // servis.no_imei
+  TextColumn get complaints => text().withDefault(const Constant(''))(); // kerusakan 1-3
+  TextColumn get accessories => text().withDefault(const Constant(''))(); // kelengkapan 1-3
+  IntColumn get serviceFee => integer().withDefault(const Constant(0))(); // jasa
+  IntColumn get sparePartFee => integer().withDefault(const Constant(0))(); // spare_part
+  IntColumn get discount => integer().withDefault(const Constant(0))(); // diskon
+  IntColumn get totalAmount => integer().withDefault(const Constant(0))(); // jumlah
+  IntColumn get totalHpp => integer().withDefault(const Constant(0))(); // totalhpp (Admin)
+  IntColumn get totalProfit => integer().withDefault(const Constant(0))(); // totallabarugi (Admin)
+  DateTimeColumn get paidDate => dateTime().nullable()(); // tgl_bayar (null jika 1899-12-30)
+  DateTimeColumn get returnDate => dateTime().nullable()(); // tanggal_kembali + jamkembali
+  TextColumn get operatorName => text().withDefault(const Constant(''))();
+  TextColumn get technicianName => text().withDefault(const Constant(''))();
+  TextColumn get paymentMethod => text().withDefault(const Constant(''))();
+  TextColumn get statusCode => text()(); // dikerjakan | selesai | diambil | cancel
+  TextColumn get rawStatus => text().withDefault(const Constant(''))();
+  DateTimeColumn get importedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Tabel arsip item servis dari impor MySQL lama (`itemservis`, khusus Windows, lokal saja).
+class ArchiveServiceItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get serviceCode => text()(); // itemservis.kode
+  TextColumn get itemCode => text().withDefault(const Constant(''))(); // kode_barang
+  TextColumn get itemName => text().withDefault(const Constant(''))(); // nama_barang
+  RealColumn get qty => real().withDefault(const Constant(0))();
+  IntColumn get unitPrice => integer().withDefault(const Constant(0))(); // harga_satuan
+  IntColumn get amount => integer().withDefault(const Constant(0))(); // jumlah
+  IntColumn get hpp => integer().withDefault(const Constant(0))(); // hpp (Admin)
+  IntColumn get profit => integer().withDefault(const Constant(0))(); // labarugi (Admin)
+  TextColumn get kind => text().withDefault(const Constant('BARANG'))(); // JASA | BARANG
+  TextColumn get location => text().withDefault(const Constant('TOKO'))();
+  DateTimeColumn get importedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// Mendapatkan path file SQLite lokal aplikasi.
 Future<File> getDatabaseFile() async {
   final dir = await getApplicationDocumentsDirectory();
@@ -108,12 +167,19 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Users, ServiceOrders, ServiceLogs])
+@DriftDatabase(tables: [
+  Users,
+  ServiceOrders,
+  ServiceLogs,
+  ArchiveCustomers,
+  ArchiveServices,
+  ArchiveServiceItems,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -133,6 +199,12 @@ class AppDatabase extends _$AppDatabase {
           if (from >= 2 && from < 3) {
             // Lepas constraint UNIQUE pada service_code (sync_uuid tetap UNIQUE sebagai ID internal).
             await m.alterTable(TableMigration(serviceOrders));
+          }
+          if (from < 4) {
+            // Tambahkan tabel arsip lokal khusus Windows (terpisah dari CloudSyncService/Firestore).
+            await m.createTable(archiveCustomers);
+            await m.createTable(archiveServices);
+            await m.createTable(archiveServiceItems);
           }
         },
         beforeOpen: (details) async {

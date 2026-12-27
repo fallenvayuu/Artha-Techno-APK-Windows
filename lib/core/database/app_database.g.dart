@@ -2471,18 +2471,2177 @@ class ServiceLogsCompanion extends UpdateCompanion<ServiceLog> {
   }
 }
 
+class $ArchiveCustomersTable extends ArchiveCustomers
+    with TableInfo<$ArchiveCustomersTable, ArchiveCustomer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchiveCustomersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+      'code', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _addressMeta =
+      const VerificationMeta('address');
+  @override
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+      'address', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+      'phone', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _areaMeta = const VerificationMeta('area');
+  @override
+  late final GeneratedColumn<String> area = GeneratedColumn<String>(
+      'area', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _salesMeta = const VerificationMeta('sales');
+  @override
+  late final GeneratedColumn<String> sales = GeneratedColumn<String>(
+      'sales', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _importedAtMeta =
+      const VerificationMeta('importedAt');
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+      'imported_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, code, name, address, phone, area, sales, importedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archive_customers';
+  @override
+  VerificationContext validateIntegrity(Insertable<ArchiveCustomer> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+          _codeMeta, code.isAcceptableOrUnknown(data['code']!, _codeMeta));
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    }
+    if (data.containsKey('address')) {
+      context.handle(_addressMeta,
+          address.isAcceptableOrUnknown(data['address']!, _addressMeta));
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+          _phoneMeta, phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta));
+    }
+    if (data.containsKey('area')) {
+      context.handle(
+          _areaMeta, area.isAcceptableOrUnknown(data['area']!, _areaMeta));
+    }
+    if (data.containsKey('sales')) {
+      context.handle(
+          _salesMeta, sales.isAcceptableOrUnknown(data['sales']!, _salesMeta));
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+          _importedAtMeta,
+          importedAt.isAcceptableOrUnknown(
+              data['imported_at']!, _importedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ArchiveCustomer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchiveCustomer(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      code: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}code'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      address: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}address'])!,
+      phone: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}phone'])!,
+      area: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}area'])!,
+      sales: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sales'])!,
+      importedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}imported_at'])!,
+    );
+  }
+
+  @override
+  $ArchiveCustomersTable createAlias(String alias) {
+    return $ArchiveCustomersTable(attachedDatabase, alias);
+  }
+}
+
+class ArchiveCustomer extends DataClass implements Insertable<ArchiveCustomer> {
+  final int id;
+  final String code;
+  final String name;
+  final String address;
+  final String phone;
+  final String area;
+  final String sales;
+  final DateTime importedAt;
+  const ArchiveCustomer(
+      {required this.id,
+      required this.code,
+      required this.name,
+      required this.address,
+      required this.phone,
+      required this.area,
+      required this.sales,
+      required this.importedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['code'] = Variable<String>(code);
+    map['name'] = Variable<String>(name);
+    map['address'] = Variable<String>(address);
+    map['phone'] = Variable<String>(phone);
+    map['area'] = Variable<String>(area);
+    map['sales'] = Variable<String>(sales);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    return map;
+  }
+
+  ArchiveCustomersCompanion toCompanion(bool nullToAbsent) {
+    return ArchiveCustomersCompanion(
+      id: Value(id),
+      code: Value(code),
+      name: Value(name),
+      address: Value(address),
+      phone: Value(phone),
+      area: Value(area),
+      sales: Value(sales),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory ArchiveCustomer.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchiveCustomer(
+      id: serializer.fromJson<int>(json['id']),
+      code: serializer.fromJson<String>(json['code']),
+      name: serializer.fromJson<String>(json['name']),
+      address: serializer.fromJson<String>(json['address']),
+      phone: serializer.fromJson<String>(json['phone']),
+      area: serializer.fromJson<String>(json['area']),
+      sales: serializer.fromJson<String>(json['sales']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'code': serializer.toJson<String>(code),
+      'name': serializer.toJson<String>(name),
+      'address': serializer.toJson<String>(address),
+      'phone': serializer.toJson<String>(phone),
+      'area': serializer.toJson<String>(area),
+      'sales': serializer.toJson<String>(sales),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+    };
+  }
+
+  ArchiveCustomer copyWith(
+          {int? id,
+          String? code,
+          String? name,
+          String? address,
+          String? phone,
+          String? area,
+          String? sales,
+          DateTime? importedAt}) =>
+      ArchiveCustomer(
+        id: id ?? this.id,
+        code: code ?? this.code,
+        name: name ?? this.name,
+        address: address ?? this.address,
+        phone: phone ?? this.phone,
+        area: area ?? this.area,
+        sales: sales ?? this.sales,
+        importedAt: importedAt ?? this.importedAt,
+      );
+  ArchiveCustomer copyWithCompanion(ArchiveCustomersCompanion data) {
+    return ArchiveCustomer(
+      id: data.id.present ? data.id.value : this.id,
+      code: data.code.present ? data.code.value : this.code,
+      name: data.name.present ? data.name.value : this.name,
+      address: data.address.present ? data.address.value : this.address,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      area: data.area.present ? data.area.value : this.area,
+      sales: data.sales.present ? data.sales.value : this.sales,
+      importedAt:
+          data.importedAt.present ? data.importedAt.value : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveCustomer(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('name: $name, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('area: $area, ')
+          ..write('sales: $sales, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, code, name, address, phone, area, sales, importedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchiveCustomer &&
+          other.id == this.id &&
+          other.code == this.code &&
+          other.name == this.name &&
+          other.address == this.address &&
+          other.phone == this.phone &&
+          other.area == this.area &&
+          other.sales == this.sales &&
+          other.importedAt == this.importedAt);
+}
+
+class ArchiveCustomersCompanion extends UpdateCompanion<ArchiveCustomer> {
+  final Value<int> id;
+  final Value<String> code;
+  final Value<String> name;
+  final Value<String> address;
+  final Value<String> phone;
+  final Value<String> area;
+  final Value<String> sales;
+  final Value<DateTime> importedAt;
+  const ArchiveCustomersCompanion({
+    this.id = const Value.absent(),
+    this.code = const Value.absent(),
+    this.name = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.area = const Value.absent(),
+    this.sales = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  });
+  ArchiveCustomersCompanion.insert({
+    this.id = const Value.absent(),
+    required String code,
+    this.name = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.area = const Value.absent(),
+    this.sales = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  }) : code = Value(code);
+  static Insertable<ArchiveCustomer> custom({
+    Expression<int>? id,
+    Expression<String>? code,
+    Expression<String>? name,
+    Expression<String>? address,
+    Expression<String>? phone,
+    Expression<String>? area,
+    Expression<String>? sales,
+    Expression<DateTime>? importedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (code != null) 'code': code,
+      if (name != null) 'name': name,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      if (area != null) 'area': area,
+      if (sales != null) 'sales': sales,
+      if (importedAt != null) 'imported_at': importedAt,
+    });
+  }
+
+  ArchiveCustomersCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? code,
+      Value<String>? name,
+      Value<String>? address,
+      Value<String>? phone,
+      Value<String>? area,
+      Value<String>? sales,
+      Value<DateTime>? importedAt}) {
+    return ArchiveCustomersCompanion(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      name: name ?? this.name,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      area: area ?? this.area,
+      sales: sales ?? this.sales,
+      importedAt: importedAt ?? this.importedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (area.present) {
+      map['area'] = Variable<String>(area.value);
+    }
+    if (sales.present) {
+      map['sales'] = Variable<String>(sales.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveCustomersCompanion(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('name: $name, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('area: $area, ')
+          ..write('sales: $sales, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ArchiveServicesTable extends ArchiveServices
+    with TableInfo<$ArchiveServicesTable, ArchiveService> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchiveServicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _serviceCodeMeta =
+      const VerificationMeta('serviceCode');
+  @override
+  late final GeneratedColumn<String> serviceCode = GeneratedColumn<String>(
+      'service_code', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _serviceDateMeta =
+      const VerificationMeta('serviceDate');
+  @override
+  late final GeneratedColumn<DateTime> serviceDate = GeneratedColumn<DateTime>(
+      'service_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _customerCodeMeta =
+      const VerificationMeta('customerCode');
+  @override
+  late final GeneratedColumn<String> customerCode = GeneratedColumn<String>(
+      'customer_code', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _customerNameMeta =
+      const VerificationMeta('customerName');
+  @override
+  late final GeneratedColumn<String> customerName = GeneratedColumn<String>(
+      'customer_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _customerAddressMeta =
+      const VerificationMeta('customerAddress');
+  @override
+  late final GeneratedColumn<String> customerAddress = GeneratedColumn<String>(
+      'customer_address', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _customerPhoneMeta =
+      const VerificationMeta('customerPhone');
+  @override
+  late final GeneratedColumn<String> customerPhone = GeneratedColumn<String>(
+      'customer_phone', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+      'brand', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _modelTypeMeta =
+      const VerificationMeta('modelType');
+  @override
+  late final GeneratedColumn<String> modelType = GeneratedColumn<String>(
+      'model_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _serialOrImeiMeta =
+      const VerificationMeta('serialOrImei');
+  @override
+  late final GeneratedColumn<String> serialOrImei = GeneratedColumn<String>(
+      'serial_or_imei', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _complaintsMeta =
+      const VerificationMeta('complaints');
+  @override
+  late final GeneratedColumn<String> complaints = GeneratedColumn<String>(
+      'complaints', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _accessoriesMeta =
+      const VerificationMeta('accessories');
+  @override
+  late final GeneratedColumn<String> accessories = GeneratedColumn<String>(
+      'accessories', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _serviceFeeMeta =
+      const VerificationMeta('serviceFee');
+  @override
+  late final GeneratedColumn<int> serviceFee = GeneratedColumn<int>(
+      'service_fee', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _sparePartFeeMeta =
+      const VerificationMeta('sparePartFee');
+  @override
+  late final GeneratedColumn<int> sparePartFee = GeneratedColumn<int>(
+      'spare_part_fee', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _discountMeta =
+      const VerificationMeta('discount');
+  @override
+  late final GeneratedColumn<int> discount = GeneratedColumn<int>(
+      'discount', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _totalAmountMeta =
+      const VerificationMeta('totalAmount');
+  @override
+  late final GeneratedColumn<int> totalAmount = GeneratedColumn<int>(
+      'total_amount', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _totalHppMeta =
+      const VerificationMeta('totalHpp');
+  @override
+  late final GeneratedColumn<int> totalHpp = GeneratedColumn<int>(
+      'total_hpp', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _totalProfitMeta =
+      const VerificationMeta('totalProfit');
+  @override
+  late final GeneratedColumn<int> totalProfit = GeneratedColumn<int>(
+      'total_profit', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _paidDateMeta =
+      const VerificationMeta('paidDate');
+  @override
+  late final GeneratedColumn<DateTime> paidDate = GeneratedColumn<DateTime>(
+      'paid_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _returnDateMeta =
+      const VerificationMeta('returnDate');
+  @override
+  late final GeneratedColumn<DateTime> returnDate = GeneratedColumn<DateTime>(
+      'return_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _operatorNameMeta =
+      const VerificationMeta('operatorName');
+  @override
+  late final GeneratedColumn<String> operatorName = GeneratedColumn<String>(
+      'operator_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _technicianNameMeta =
+      const VerificationMeta('technicianName');
+  @override
+  late final GeneratedColumn<String> technicianName = GeneratedColumn<String>(
+      'technician_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _paymentMethodMeta =
+      const VerificationMeta('paymentMethod');
+  @override
+  late final GeneratedColumn<String> paymentMethod = GeneratedColumn<String>(
+      'payment_method', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _statusCodeMeta =
+      const VerificationMeta('statusCode');
+  @override
+  late final GeneratedColumn<String> statusCode = GeneratedColumn<String>(
+      'status_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rawStatusMeta =
+      const VerificationMeta('rawStatus');
+  @override
+  late final GeneratedColumn<String> rawStatus = GeneratedColumn<String>(
+      'raw_status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _importedAtMeta =
+      const VerificationMeta('importedAt');
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+      'imported_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        serviceCode,
+        serviceDate,
+        customerCode,
+        customerName,
+        customerAddress,
+        customerPhone,
+        brand,
+        modelType,
+        serialOrImei,
+        complaints,
+        accessories,
+        serviceFee,
+        sparePartFee,
+        discount,
+        totalAmount,
+        totalHpp,
+        totalProfit,
+        paidDate,
+        returnDate,
+        operatorName,
+        technicianName,
+        paymentMethod,
+        statusCode,
+        rawStatus,
+        importedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archive_services';
+  @override
+  VerificationContext validateIntegrity(Insertable<ArchiveService> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('service_code')) {
+      context.handle(
+          _serviceCodeMeta,
+          serviceCode.isAcceptableOrUnknown(
+              data['service_code']!, _serviceCodeMeta));
+    } else if (isInserting) {
+      context.missing(_serviceCodeMeta);
+    }
+    if (data.containsKey('service_date')) {
+      context.handle(
+          _serviceDateMeta,
+          serviceDate.isAcceptableOrUnknown(
+              data['service_date']!, _serviceDateMeta));
+    }
+    if (data.containsKey('customer_code')) {
+      context.handle(
+          _customerCodeMeta,
+          customerCode.isAcceptableOrUnknown(
+              data['customer_code']!, _customerCodeMeta));
+    }
+    if (data.containsKey('customer_name')) {
+      context.handle(
+          _customerNameMeta,
+          customerName.isAcceptableOrUnknown(
+              data['customer_name']!, _customerNameMeta));
+    }
+    if (data.containsKey('customer_address')) {
+      context.handle(
+          _customerAddressMeta,
+          customerAddress.isAcceptableOrUnknown(
+              data['customer_address']!, _customerAddressMeta));
+    }
+    if (data.containsKey('customer_phone')) {
+      context.handle(
+          _customerPhoneMeta,
+          customerPhone.isAcceptableOrUnknown(
+              data['customer_phone']!, _customerPhoneMeta));
+    }
+    if (data.containsKey('brand')) {
+      context.handle(
+          _brandMeta, brand.isAcceptableOrUnknown(data['brand']!, _brandMeta));
+    }
+    if (data.containsKey('model_type')) {
+      context.handle(_modelTypeMeta,
+          modelType.isAcceptableOrUnknown(data['model_type']!, _modelTypeMeta));
+    }
+    if (data.containsKey('serial_or_imei')) {
+      context.handle(
+          _serialOrImeiMeta,
+          serialOrImei.isAcceptableOrUnknown(
+              data['serial_or_imei']!, _serialOrImeiMeta));
+    }
+    if (data.containsKey('complaints')) {
+      context.handle(
+          _complaintsMeta,
+          complaints.isAcceptableOrUnknown(
+              data['complaints']!, _complaintsMeta));
+    }
+    if (data.containsKey('accessories')) {
+      context.handle(
+          _accessoriesMeta,
+          accessories.isAcceptableOrUnknown(
+              data['accessories']!, _accessoriesMeta));
+    }
+    if (data.containsKey('service_fee')) {
+      context.handle(
+          _serviceFeeMeta,
+          serviceFee.isAcceptableOrUnknown(
+              data['service_fee']!, _serviceFeeMeta));
+    }
+    if (data.containsKey('spare_part_fee')) {
+      context.handle(
+          _sparePartFeeMeta,
+          sparePartFee.isAcceptableOrUnknown(
+              data['spare_part_fee']!, _sparePartFeeMeta));
+    }
+    if (data.containsKey('discount')) {
+      context.handle(_discountMeta,
+          discount.isAcceptableOrUnknown(data['discount']!, _discountMeta));
+    }
+    if (data.containsKey('total_amount')) {
+      context.handle(
+          _totalAmountMeta,
+          totalAmount.isAcceptableOrUnknown(
+              data['total_amount']!, _totalAmountMeta));
+    }
+    if (data.containsKey('total_hpp')) {
+      context.handle(_totalHppMeta,
+          totalHpp.isAcceptableOrUnknown(data['total_hpp']!, _totalHppMeta));
+    }
+    if (data.containsKey('total_profit')) {
+      context.handle(
+          _totalProfitMeta,
+          totalProfit.isAcceptableOrUnknown(
+              data['total_profit']!, _totalProfitMeta));
+    }
+    if (data.containsKey('paid_date')) {
+      context.handle(_paidDateMeta,
+          paidDate.isAcceptableOrUnknown(data['paid_date']!, _paidDateMeta));
+    }
+    if (data.containsKey('return_date')) {
+      context.handle(
+          _returnDateMeta,
+          returnDate.isAcceptableOrUnknown(
+              data['return_date']!, _returnDateMeta));
+    }
+    if (data.containsKey('operator_name')) {
+      context.handle(
+          _operatorNameMeta,
+          operatorName.isAcceptableOrUnknown(
+              data['operator_name']!, _operatorNameMeta));
+    }
+    if (data.containsKey('technician_name')) {
+      context.handle(
+          _technicianNameMeta,
+          technicianName.isAcceptableOrUnknown(
+              data['technician_name']!, _technicianNameMeta));
+    }
+    if (data.containsKey('payment_method')) {
+      context.handle(
+          _paymentMethodMeta,
+          paymentMethod.isAcceptableOrUnknown(
+              data['payment_method']!, _paymentMethodMeta));
+    }
+    if (data.containsKey('status_code')) {
+      context.handle(
+          _statusCodeMeta,
+          statusCode.isAcceptableOrUnknown(
+              data['status_code']!, _statusCodeMeta));
+    } else if (isInserting) {
+      context.missing(_statusCodeMeta);
+    }
+    if (data.containsKey('raw_status')) {
+      context.handle(_rawStatusMeta,
+          rawStatus.isAcceptableOrUnknown(data['raw_status']!, _rawStatusMeta));
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+          _importedAtMeta,
+          importedAt.isAcceptableOrUnknown(
+              data['imported_at']!, _importedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ArchiveService map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchiveService(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      serviceCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}service_code'])!,
+      serviceDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}service_date']),
+      customerCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}customer_code'])!,
+      customerName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}customer_name'])!,
+      customerAddress: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}customer_address'])!,
+      customerPhone: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}customer_phone'])!,
+      brand: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}brand'])!,
+      modelType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}model_type'])!,
+      serialOrImei: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}serial_or_imei'])!,
+      complaints: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}complaints'])!,
+      accessories: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}accessories'])!,
+      serviceFee: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}service_fee'])!,
+      sparePartFee: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}spare_part_fee'])!,
+      discount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}discount'])!,
+      totalAmount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}total_amount'])!,
+      totalHpp: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}total_hpp'])!,
+      totalProfit: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}total_profit'])!,
+      paidDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}paid_date']),
+      returnDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}return_date']),
+      operatorName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}operator_name'])!,
+      technicianName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}technician_name'])!,
+      paymentMethod: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payment_method'])!,
+      statusCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status_code'])!,
+      rawStatus: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_status'])!,
+      importedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}imported_at'])!,
+    );
+  }
+
+  @override
+  $ArchiveServicesTable createAlias(String alias) {
+    return $ArchiveServicesTable(attachedDatabase, alias);
+  }
+}
+
+class ArchiveService extends DataClass implements Insertable<ArchiveService> {
+  final int id;
+  final String serviceCode;
+  final DateTime? serviceDate;
+  final String customerCode;
+  final String customerName;
+  final String customerAddress;
+  final String customerPhone;
+  final String brand;
+  final String modelType;
+  final String serialOrImei;
+  final String complaints;
+  final String accessories;
+  final int serviceFee;
+  final int sparePartFee;
+  final int discount;
+  final int totalAmount;
+  final int totalHpp;
+  final int totalProfit;
+  final DateTime? paidDate;
+  final DateTime? returnDate;
+  final String operatorName;
+  final String technicianName;
+  final String paymentMethod;
+  final String statusCode;
+  final String rawStatus;
+  final DateTime importedAt;
+  const ArchiveService(
+      {required this.id,
+      required this.serviceCode,
+      this.serviceDate,
+      required this.customerCode,
+      required this.customerName,
+      required this.customerAddress,
+      required this.customerPhone,
+      required this.brand,
+      required this.modelType,
+      required this.serialOrImei,
+      required this.complaints,
+      required this.accessories,
+      required this.serviceFee,
+      required this.sparePartFee,
+      required this.discount,
+      required this.totalAmount,
+      required this.totalHpp,
+      required this.totalProfit,
+      this.paidDate,
+      this.returnDate,
+      required this.operatorName,
+      required this.technicianName,
+      required this.paymentMethod,
+      required this.statusCode,
+      required this.rawStatus,
+      required this.importedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['service_code'] = Variable<String>(serviceCode);
+    if (!nullToAbsent || serviceDate != null) {
+      map['service_date'] = Variable<DateTime>(serviceDate);
+    }
+    map['customer_code'] = Variable<String>(customerCode);
+    map['customer_name'] = Variable<String>(customerName);
+    map['customer_address'] = Variable<String>(customerAddress);
+    map['customer_phone'] = Variable<String>(customerPhone);
+    map['brand'] = Variable<String>(brand);
+    map['model_type'] = Variable<String>(modelType);
+    map['serial_or_imei'] = Variable<String>(serialOrImei);
+    map['complaints'] = Variable<String>(complaints);
+    map['accessories'] = Variable<String>(accessories);
+    map['service_fee'] = Variable<int>(serviceFee);
+    map['spare_part_fee'] = Variable<int>(sparePartFee);
+    map['discount'] = Variable<int>(discount);
+    map['total_amount'] = Variable<int>(totalAmount);
+    map['total_hpp'] = Variable<int>(totalHpp);
+    map['total_profit'] = Variable<int>(totalProfit);
+    if (!nullToAbsent || paidDate != null) {
+      map['paid_date'] = Variable<DateTime>(paidDate);
+    }
+    if (!nullToAbsent || returnDate != null) {
+      map['return_date'] = Variable<DateTime>(returnDate);
+    }
+    map['operator_name'] = Variable<String>(operatorName);
+    map['technician_name'] = Variable<String>(technicianName);
+    map['payment_method'] = Variable<String>(paymentMethod);
+    map['status_code'] = Variable<String>(statusCode);
+    map['raw_status'] = Variable<String>(rawStatus);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    return map;
+  }
+
+  ArchiveServicesCompanion toCompanion(bool nullToAbsent) {
+    return ArchiveServicesCompanion(
+      id: Value(id),
+      serviceCode: Value(serviceCode),
+      serviceDate: serviceDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serviceDate),
+      customerCode: Value(customerCode),
+      customerName: Value(customerName),
+      customerAddress: Value(customerAddress),
+      customerPhone: Value(customerPhone),
+      brand: Value(brand),
+      modelType: Value(modelType),
+      serialOrImei: Value(serialOrImei),
+      complaints: Value(complaints),
+      accessories: Value(accessories),
+      serviceFee: Value(serviceFee),
+      sparePartFee: Value(sparePartFee),
+      discount: Value(discount),
+      totalAmount: Value(totalAmount),
+      totalHpp: Value(totalHpp),
+      totalProfit: Value(totalProfit),
+      paidDate: paidDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidDate),
+      returnDate: returnDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnDate),
+      operatorName: Value(operatorName),
+      technicianName: Value(technicianName),
+      paymentMethod: Value(paymentMethod),
+      statusCode: Value(statusCode),
+      rawStatus: Value(rawStatus),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory ArchiveService.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchiveService(
+      id: serializer.fromJson<int>(json['id']),
+      serviceCode: serializer.fromJson<String>(json['serviceCode']),
+      serviceDate: serializer.fromJson<DateTime?>(json['serviceDate']),
+      customerCode: serializer.fromJson<String>(json['customerCode']),
+      customerName: serializer.fromJson<String>(json['customerName']),
+      customerAddress: serializer.fromJson<String>(json['customerAddress']),
+      customerPhone: serializer.fromJson<String>(json['customerPhone']),
+      brand: serializer.fromJson<String>(json['brand']),
+      modelType: serializer.fromJson<String>(json['modelType']),
+      serialOrImei: serializer.fromJson<String>(json['serialOrImei']),
+      complaints: serializer.fromJson<String>(json['complaints']),
+      accessories: serializer.fromJson<String>(json['accessories']),
+      serviceFee: serializer.fromJson<int>(json['serviceFee']),
+      sparePartFee: serializer.fromJson<int>(json['sparePartFee']),
+      discount: serializer.fromJson<int>(json['discount']),
+      totalAmount: serializer.fromJson<int>(json['totalAmount']),
+      totalHpp: serializer.fromJson<int>(json['totalHpp']),
+      totalProfit: serializer.fromJson<int>(json['totalProfit']),
+      paidDate: serializer.fromJson<DateTime?>(json['paidDate']),
+      returnDate: serializer.fromJson<DateTime?>(json['returnDate']),
+      operatorName: serializer.fromJson<String>(json['operatorName']),
+      technicianName: serializer.fromJson<String>(json['technicianName']),
+      paymentMethod: serializer.fromJson<String>(json['paymentMethod']),
+      statusCode: serializer.fromJson<String>(json['statusCode']),
+      rawStatus: serializer.fromJson<String>(json['rawStatus']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'serviceCode': serializer.toJson<String>(serviceCode),
+      'serviceDate': serializer.toJson<DateTime?>(serviceDate),
+      'customerCode': serializer.toJson<String>(customerCode),
+      'customerName': serializer.toJson<String>(customerName),
+      'customerAddress': serializer.toJson<String>(customerAddress),
+      'customerPhone': serializer.toJson<String>(customerPhone),
+      'brand': serializer.toJson<String>(brand),
+      'modelType': serializer.toJson<String>(modelType),
+      'serialOrImei': serializer.toJson<String>(serialOrImei),
+      'complaints': serializer.toJson<String>(complaints),
+      'accessories': serializer.toJson<String>(accessories),
+      'serviceFee': serializer.toJson<int>(serviceFee),
+      'sparePartFee': serializer.toJson<int>(sparePartFee),
+      'discount': serializer.toJson<int>(discount),
+      'totalAmount': serializer.toJson<int>(totalAmount),
+      'totalHpp': serializer.toJson<int>(totalHpp),
+      'totalProfit': serializer.toJson<int>(totalProfit),
+      'paidDate': serializer.toJson<DateTime?>(paidDate),
+      'returnDate': serializer.toJson<DateTime?>(returnDate),
+      'operatorName': serializer.toJson<String>(operatorName),
+      'technicianName': serializer.toJson<String>(technicianName),
+      'paymentMethod': serializer.toJson<String>(paymentMethod),
+      'statusCode': serializer.toJson<String>(statusCode),
+      'rawStatus': serializer.toJson<String>(rawStatus),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+    };
+  }
+
+  ArchiveService copyWith(
+          {int? id,
+          String? serviceCode,
+          Value<DateTime?> serviceDate = const Value.absent(),
+          String? customerCode,
+          String? customerName,
+          String? customerAddress,
+          String? customerPhone,
+          String? brand,
+          String? modelType,
+          String? serialOrImei,
+          String? complaints,
+          String? accessories,
+          int? serviceFee,
+          int? sparePartFee,
+          int? discount,
+          int? totalAmount,
+          int? totalHpp,
+          int? totalProfit,
+          Value<DateTime?> paidDate = const Value.absent(),
+          Value<DateTime?> returnDate = const Value.absent(),
+          String? operatorName,
+          String? technicianName,
+          String? paymentMethod,
+          String? statusCode,
+          String? rawStatus,
+          DateTime? importedAt}) =>
+      ArchiveService(
+        id: id ?? this.id,
+        serviceCode: serviceCode ?? this.serviceCode,
+        serviceDate: serviceDate.present ? serviceDate.value : this.serviceDate,
+        customerCode: customerCode ?? this.customerCode,
+        customerName: customerName ?? this.customerName,
+        customerAddress: customerAddress ?? this.customerAddress,
+        customerPhone: customerPhone ?? this.customerPhone,
+        brand: brand ?? this.brand,
+        modelType: modelType ?? this.modelType,
+        serialOrImei: serialOrImei ?? this.serialOrImei,
+        complaints: complaints ?? this.complaints,
+        accessories: accessories ?? this.accessories,
+        serviceFee: serviceFee ?? this.serviceFee,
+        sparePartFee: sparePartFee ?? this.sparePartFee,
+        discount: discount ?? this.discount,
+        totalAmount: totalAmount ?? this.totalAmount,
+        totalHpp: totalHpp ?? this.totalHpp,
+        totalProfit: totalProfit ?? this.totalProfit,
+        paidDate: paidDate.present ? paidDate.value : this.paidDate,
+        returnDate: returnDate.present ? returnDate.value : this.returnDate,
+        operatorName: operatorName ?? this.operatorName,
+        technicianName: technicianName ?? this.technicianName,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        statusCode: statusCode ?? this.statusCode,
+        rawStatus: rawStatus ?? this.rawStatus,
+        importedAt: importedAt ?? this.importedAt,
+      );
+  ArchiveService copyWithCompanion(ArchiveServicesCompanion data) {
+    return ArchiveService(
+      id: data.id.present ? data.id.value : this.id,
+      serviceCode:
+          data.serviceCode.present ? data.serviceCode.value : this.serviceCode,
+      serviceDate:
+          data.serviceDate.present ? data.serviceDate.value : this.serviceDate,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
+      customerName: data.customerName.present
+          ? data.customerName.value
+          : this.customerName,
+      customerAddress: data.customerAddress.present
+          ? data.customerAddress.value
+          : this.customerAddress,
+      customerPhone: data.customerPhone.present
+          ? data.customerPhone.value
+          : this.customerPhone,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      modelType: data.modelType.present ? data.modelType.value : this.modelType,
+      serialOrImei: data.serialOrImei.present
+          ? data.serialOrImei.value
+          : this.serialOrImei,
+      complaints:
+          data.complaints.present ? data.complaints.value : this.complaints,
+      accessories:
+          data.accessories.present ? data.accessories.value : this.accessories,
+      serviceFee:
+          data.serviceFee.present ? data.serviceFee.value : this.serviceFee,
+      sparePartFee: data.sparePartFee.present
+          ? data.sparePartFee.value
+          : this.sparePartFee,
+      discount: data.discount.present ? data.discount.value : this.discount,
+      totalAmount:
+          data.totalAmount.present ? data.totalAmount.value : this.totalAmount,
+      totalHpp: data.totalHpp.present ? data.totalHpp.value : this.totalHpp,
+      totalProfit:
+          data.totalProfit.present ? data.totalProfit.value : this.totalProfit,
+      paidDate: data.paidDate.present ? data.paidDate.value : this.paidDate,
+      returnDate:
+          data.returnDate.present ? data.returnDate.value : this.returnDate,
+      operatorName: data.operatorName.present
+          ? data.operatorName.value
+          : this.operatorName,
+      technicianName: data.technicianName.present
+          ? data.technicianName.value
+          : this.technicianName,
+      paymentMethod: data.paymentMethod.present
+          ? data.paymentMethod.value
+          : this.paymentMethod,
+      statusCode:
+          data.statusCode.present ? data.statusCode.value : this.statusCode,
+      rawStatus: data.rawStatus.present ? data.rawStatus.value : this.rawStatus,
+      importedAt:
+          data.importedAt.present ? data.importedAt.value : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveService(')
+          ..write('id: $id, ')
+          ..write('serviceCode: $serviceCode, ')
+          ..write('serviceDate: $serviceDate, ')
+          ..write('customerCode: $customerCode, ')
+          ..write('customerName: $customerName, ')
+          ..write('customerAddress: $customerAddress, ')
+          ..write('customerPhone: $customerPhone, ')
+          ..write('brand: $brand, ')
+          ..write('modelType: $modelType, ')
+          ..write('serialOrImei: $serialOrImei, ')
+          ..write('complaints: $complaints, ')
+          ..write('accessories: $accessories, ')
+          ..write('serviceFee: $serviceFee, ')
+          ..write('sparePartFee: $sparePartFee, ')
+          ..write('discount: $discount, ')
+          ..write('totalAmount: $totalAmount, ')
+          ..write('totalHpp: $totalHpp, ')
+          ..write('totalProfit: $totalProfit, ')
+          ..write('paidDate: $paidDate, ')
+          ..write('returnDate: $returnDate, ')
+          ..write('operatorName: $operatorName, ')
+          ..write('technicianName: $technicianName, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('rawStatus: $rawStatus, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        id,
+        serviceCode,
+        serviceDate,
+        customerCode,
+        customerName,
+        customerAddress,
+        customerPhone,
+        brand,
+        modelType,
+        serialOrImei,
+        complaints,
+        accessories,
+        serviceFee,
+        sparePartFee,
+        discount,
+        totalAmount,
+        totalHpp,
+        totalProfit,
+        paidDate,
+        returnDate,
+        operatorName,
+        technicianName,
+        paymentMethod,
+        statusCode,
+        rawStatus,
+        importedAt
+      ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchiveService &&
+          other.id == this.id &&
+          other.serviceCode == this.serviceCode &&
+          other.serviceDate == this.serviceDate &&
+          other.customerCode == this.customerCode &&
+          other.customerName == this.customerName &&
+          other.customerAddress == this.customerAddress &&
+          other.customerPhone == this.customerPhone &&
+          other.brand == this.brand &&
+          other.modelType == this.modelType &&
+          other.serialOrImei == this.serialOrImei &&
+          other.complaints == this.complaints &&
+          other.accessories == this.accessories &&
+          other.serviceFee == this.serviceFee &&
+          other.sparePartFee == this.sparePartFee &&
+          other.discount == this.discount &&
+          other.totalAmount == this.totalAmount &&
+          other.totalHpp == this.totalHpp &&
+          other.totalProfit == this.totalProfit &&
+          other.paidDate == this.paidDate &&
+          other.returnDate == this.returnDate &&
+          other.operatorName == this.operatorName &&
+          other.technicianName == this.technicianName &&
+          other.paymentMethod == this.paymentMethod &&
+          other.statusCode == this.statusCode &&
+          other.rawStatus == this.rawStatus &&
+          other.importedAt == this.importedAt);
+}
+
+class ArchiveServicesCompanion extends UpdateCompanion<ArchiveService> {
+  final Value<int> id;
+  final Value<String> serviceCode;
+  final Value<DateTime?> serviceDate;
+  final Value<String> customerCode;
+  final Value<String> customerName;
+  final Value<String> customerAddress;
+  final Value<String> customerPhone;
+  final Value<String> brand;
+  final Value<String> modelType;
+  final Value<String> serialOrImei;
+  final Value<String> complaints;
+  final Value<String> accessories;
+  final Value<int> serviceFee;
+  final Value<int> sparePartFee;
+  final Value<int> discount;
+  final Value<int> totalAmount;
+  final Value<int> totalHpp;
+  final Value<int> totalProfit;
+  final Value<DateTime?> paidDate;
+  final Value<DateTime?> returnDate;
+  final Value<String> operatorName;
+  final Value<String> technicianName;
+  final Value<String> paymentMethod;
+  final Value<String> statusCode;
+  final Value<String> rawStatus;
+  final Value<DateTime> importedAt;
+  const ArchiveServicesCompanion({
+    this.id = const Value.absent(),
+    this.serviceCode = const Value.absent(),
+    this.serviceDate = const Value.absent(),
+    this.customerCode = const Value.absent(),
+    this.customerName = const Value.absent(),
+    this.customerAddress = const Value.absent(),
+    this.customerPhone = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.modelType = const Value.absent(),
+    this.serialOrImei = const Value.absent(),
+    this.complaints = const Value.absent(),
+    this.accessories = const Value.absent(),
+    this.serviceFee = const Value.absent(),
+    this.sparePartFee = const Value.absent(),
+    this.discount = const Value.absent(),
+    this.totalAmount = const Value.absent(),
+    this.totalHpp = const Value.absent(),
+    this.totalProfit = const Value.absent(),
+    this.paidDate = const Value.absent(),
+    this.returnDate = const Value.absent(),
+    this.operatorName = const Value.absent(),
+    this.technicianName = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    this.statusCode = const Value.absent(),
+    this.rawStatus = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  });
+  ArchiveServicesCompanion.insert({
+    this.id = const Value.absent(),
+    required String serviceCode,
+    this.serviceDate = const Value.absent(),
+    this.customerCode = const Value.absent(),
+    this.customerName = const Value.absent(),
+    this.customerAddress = const Value.absent(),
+    this.customerPhone = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.modelType = const Value.absent(),
+    this.serialOrImei = const Value.absent(),
+    this.complaints = const Value.absent(),
+    this.accessories = const Value.absent(),
+    this.serviceFee = const Value.absent(),
+    this.sparePartFee = const Value.absent(),
+    this.discount = const Value.absent(),
+    this.totalAmount = const Value.absent(),
+    this.totalHpp = const Value.absent(),
+    this.totalProfit = const Value.absent(),
+    this.paidDate = const Value.absent(),
+    this.returnDate = const Value.absent(),
+    this.operatorName = const Value.absent(),
+    this.technicianName = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    required String statusCode,
+    this.rawStatus = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  })  : serviceCode = Value(serviceCode),
+        statusCode = Value(statusCode);
+  static Insertable<ArchiveService> custom({
+    Expression<int>? id,
+    Expression<String>? serviceCode,
+    Expression<DateTime>? serviceDate,
+    Expression<String>? customerCode,
+    Expression<String>? customerName,
+    Expression<String>? customerAddress,
+    Expression<String>? customerPhone,
+    Expression<String>? brand,
+    Expression<String>? modelType,
+    Expression<String>? serialOrImei,
+    Expression<String>? complaints,
+    Expression<String>? accessories,
+    Expression<int>? serviceFee,
+    Expression<int>? sparePartFee,
+    Expression<int>? discount,
+    Expression<int>? totalAmount,
+    Expression<int>? totalHpp,
+    Expression<int>? totalProfit,
+    Expression<DateTime>? paidDate,
+    Expression<DateTime>? returnDate,
+    Expression<String>? operatorName,
+    Expression<String>? technicianName,
+    Expression<String>? paymentMethod,
+    Expression<String>? statusCode,
+    Expression<String>? rawStatus,
+    Expression<DateTime>? importedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (serviceCode != null) 'service_code': serviceCode,
+      if (serviceDate != null) 'service_date': serviceDate,
+      if (customerCode != null) 'customer_code': customerCode,
+      if (customerName != null) 'customer_name': customerName,
+      if (customerAddress != null) 'customer_address': customerAddress,
+      if (customerPhone != null) 'customer_phone': customerPhone,
+      if (brand != null) 'brand': brand,
+      if (modelType != null) 'model_type': modelType,
+      if (serialOrImei != null) 'serial_or_imei': serialOrImei,
+      if (complaints != null) 'complaints': complaints,
+      if (accessories != null) 'accessories': accessories,
+      if (serviceFee != null) 'service_fee': serviceFee,
+      if (sparePartFee != null) 'spare_part_fee': sparePartFee,
+      if (discount != null) 'discount': discount,
+      if (totalAmount != null) 'total_amount': totalAmount,
+      if (totalHpp != null) 'total_hpp': totalHpp,
+      if (totalProfit != null) 'total_profit': totalProfit,
+      if (paidDate != null) 'paid_date': paidDate,
+      if (returnDate != null) 'return_date': returnDate,
+      if (operatorName != null) 'operator_name': operatorName,
+      if (technicianName != null) 'technician_name': technicianName,
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (statusCode != null) 'status_code': statusCode,
+      if (rawStatus != null) 'raw_status': rawStatus,
+      if (importedAt != null) 'imported_at': importedAt,
+    });
+  }
+
+  ArchiveServicesCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? serviceCode,
+      Value<DateTime?>? serviceDate,
+      Value<String>? customerCode,
+      Value<String>? customerName,
+      Value<String>? customerAddress,
+      Value<String>? customerPhone,
+      Value<String>? brand,
+      Value<String>? modelType,
+      Value<String>? serialOrImei,
+      Value<String>? complaints,
+      Value<String>? accessories,
+      Value<int>? serviceFee,
+      Value<int>? sparePartFee,
+      Value<int>? discount,
+      Value<int>? totalAmount,
+      Value<int>? totalHpp,
+      Value<int>? totalProfit,
+      Value<DateTime?>? paidDate,
+      Value<DateTime?>? returnDate,
+      Value<String>? operatorName,
+      Value<String>? technicianName,
+      Value<String>? paymentMethod,
+      Value<String>? statusCode,
+      Value<String>? rawStatus,
+      Value<DateTime>? importedAt}) {
+    return ArchiveServicesCompanion(
+      id: id ?? this.id,
+      serviceCode: serviceCode ?? this.serviceCode,
+      serviceDate: serviceDate ?? this.serviceDate,
+      customerCode: customerCode ?? this.customerCode,
+      customerName: customerName ?? this.customerName,
+      customerAddress: customerAddress ?? this.customerAddress,
+      customerPhone: customerPhone ?? this.customerPhone,
+      brand: brand ?? this.brand,
+      modelType: modelType ?? this.modelType,
+      serialOrImei: serialOrImei ?? this.serialOrImei,
+      complaints: complaints ?? this.complaints,
+      accessories: accessories ?? this.accessories,
+      serviceFee: serviceFee ?? this.serviceFee,
+      sparePartFee: sparePartFee ?? this.sparePartFee,
+      discount: discount ?? this.discount,
+      totalAmount: totalAmount ?? this.totalAmount,
+      totalHpp: totalHpp ?? this.totalHpp,
+      totalProfit: totalProfit ?? this.totalProfit,
+      paidDate: paidDate ?? this.paidDate,
+      returnDate: returnDate ?? this.returnDate,
+      operatorName: operatorName ?? this.operatorName,
+      technicianName: technicianName ?? this.technicianName,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      statusCode: statusCode ?? this.statusCode,
+      rawStatus: rawStatus ?? this.rawStatus,
+      importedAt: importedAt ?? this.importedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (serviceCode.present) {
+      map['service_code'] = Variable<String>(serviceCode.value);
+    }
+    if (serviceDate.present) {
+      map['service_date'] = Variable<DateTime>(serviceDate.value);
+    }
+    if (customerCode.present) {
+      map['customer_code'] = Variable<String>(customerCode.value);
+    }
+    if (customerName.present) {
+      map['customer_name'] = Variable<String>(customerName.value);
+    }
+    if (customerAddress.present) {
+      map['customer_address'] = Variable<String>(customerAddress.value);
+    }
+    if (customerPhone.present) {
+      map['customer_phone'] = Variable<String>(customerPhone.value);
+    }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (modelType.present) {
+      map['model_type'] = Variable<String>(modelType.value);
+    }
+    if (serialOrImei.present) {
+      map['serial_or_imei'] = Variable<String>(serialOrImei.value);
+    }
+    if (complaints.present) {
+      map['complaints'] = Variable<String>(complaints.value);
+    }
+    if (accessories.present) {
+      map['accessories'] = Variable<String>(accessories.value);
+    }
+    if (serviceFee.present) {
+      map['service_fee'] = Variable<int>(serviceFee.value);
+    }
+    if (sparePartFee.present) {
+      map['spare_part_fee'] = Variable<int>(sparePartFee.value);
+    }
+    if (discount.present) {
+      map['discount'] = Variable<int>(discount.value);
+    }
+    if (totalAmount.present) {
+      map['total_amount'] = Variable<int>(totalAmount.value);
+    }
+    if (totalHpp.present) {
+      map['total_hpp'] = Variable<int>(totalHpp.value);
+    }
+    if (totalProfit.present) {
+      map['total_profit'] = Variable<int>(totalProfit.value);
+    }
+    if (paidDate.present) {
+      map['paid_date'] = Variable<DateTime>(paidDate.value);
+    }
+    if (returnDate.present) {
+      map['return_date'] = Variable<DateTime>(returnDate.value);
+    }
+    if (operatorName.present) {
+      map['operator_name'] = Variable<String>(operatorName.value);
+    }
+    if (technicianName.present) {
+      map['technician_name'] = Variable<String>(technicianName.value);
+    }
+    if (paymentMethod.present) {
+      map['payment_method'] = Variable<String>(paymentMethod.value);
+    }
+    if (statusCode.present) {
+      map['status_code'] = Variable<String>(statusCode.value);
+    }
+    if (rawStatus.present) {
+      map['raw_status'] = Variable<String>(rawStatus.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveServicesCompanion(')
+          ..write('id: $id, ')
+          ..write('serviceCode: $serviceCode, ')
+          ..write('serviceDate: $serviceDate, ')
+          ..write('customerCode: $customerCode, ')
+          ..write('customerName: $customerName, ')
+          ..write('customerAddress: $customerAddress, ')
+          ..write('customerPhone: $customerPhone, ')
+          ..write('brand: $brand, ')
+          ..write('modelType: $modelType, ')
+          ..write('serialOrImei: $serialOrImei, ')
+          ..write('complaints: $complaints, ')
+          ..write('accessories: $accessories, ')
+          ..write('serviceFee: $serviceFee, ')
+          ..write('sparePartFee: $sparePartFee, ')
+          ..write('discount: $discount, ')
+          ..write('totalAmount: $totalAmount, ')
+          ..write('totalHpp: $totalHpp, ')
+          ..write('totalProfit: $totalProfit, ')
+          ..write('paidDate: $paidDate, ')
+          ..write('returnDate: $returnDate, ')
+          ..write('operatorName: $operatorName, ')
+          ..write('technicianName: $technicianName, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('rawStatus: $rawStatus, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ArchiveServiceItemsTable extends ArchiveServiceItems
+    with TableInfo<$ArchiveServiceItemsTable, ArchiveServiceItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchiveServiceItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _serviceCodeMeta =
+      const VerificationMeta('serviceCode');
+  @override
+  late final GeneratedColumn<String> serviceCode = GeneratedColumn<String>(
+      'service_code', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _itemCodeMeta =
+      const VerificationMeta('itemCode');
+  @override
+  late final GeneratedColumn<String> itemCode = GeneratedColumn<String>(
+      'item_code', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _itemNameMeta =
+      const VerificationMeta('itemName');
+  @override
+  late final GeneratedColumn<String> itemName = GeneratedColumn<String>(
+      'item_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _qtyMeta = const VerificationMeta('qty');
+  @override
+  late final GeneratedColumn<double> qty = GeneratedColumn<double>(
+      'qty', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _unitPriceMeta =
+      const VerificationMeta('unitPrice');
+  @override
+  late final GeneratedColumn<int> unitPrice = GeneratedColumn<int>(
+      'unit_price', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+      'amount', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _hppMeta = const VerificationMeta('hpp');
+  @override
+  late final GeneratedColumn<int> hpp = GeneratedColumn<int>(
+      'hpp', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _profitMeta = const VerificationMeta('profit');
+  @override
+  late final GeneratedColumn<int> profit = GeneratedColumn<int>(
+      'profit', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('BARANG'));
+  static const VerificationMeta _locationMeta =
+      const VerificationMeta('location');
+  @override
+  late final GeneratedColumn<String> location = GeneratedColumn<String>(
+      'location', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('TOKO'));
+  static const VerificationMeta _importedAtMeta =
+      const VerificationMeta('importedAt');
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+      'imported_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        serviceCode,
+        itemCode,
+        itemName,
+        qty,
+        unitPrice,
+        amount,
+        hpp,
+        profit,
+        kind,
+        location,
+        importedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archive_service_items';
+  @override
+  VerificationContext validateIntegrity(Insertable<ArchiveServiceItem> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('service_code')) {
+      context.handle(
+          _serviceCodeMeta,
+          serviceCode.isAcceptableOrUnknown(
+              data['service_code']!, _serviceCodeMeta));
+    } else if (isInserting) {
+      context.missing(_serviceCodeMeta);
+    }
+    if (data.containsKey('item_code')) {
+      context.handle(_itemCodeMeta,
+          itemCode.isAcceptableOrUnknown(data['item_code']!, _itemCodeMeta));
+    }
+    if (data.containsKey('item_name')) {
+      context.handle(_itemNameMeta,
+          itemName.isAcceptableOrUnknown(data['item_name']!, _itemNameMeta));
+    }
+    if (data.containsKey('qty')) {
+      context.handle(
+          _qtyMeta, qty.isAcceptableOrUnknown(data['qty']!, _qtyMeta));
+    }
+    if (data.containsKey('unit_price')) {
+      context.handle(_unitPriceMeta,
+          unitPrice.isAcceptableOrUnknown(data['unit_price']!, _unitPriceMeta));
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    }
+    if (data.containsKey('hpp')) {
+      context.handle(
+          _hppMeta, hpp.isAcceptableOrUnknown(data['hpp']!, _hppMeta));
+    }
+    if (data.containsKey('profit')) {
+      context.handle(_profitMeta,
+          profit.isAcceptableOrUnknown(data['profit']!, _profitMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('location')) {
+      context.handle(_locationMeta,
+          location.isAcceptableOrUnknown(data['location']!, _locationMeta));
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+          _importedAtMeta,
+          importedAt.isAcceptableOrUnknown(
+              data['imported_at']!, _importedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ArchiveServiceItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchiveServiceItem(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      serviceCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}service_code'])!,
+      itemCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}item_code'])!,
+      itemName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}item_name'])!,
+      qty: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}qty'])!,
+      unitPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}unit_price'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount'])!,
+      hpp: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}hpp'])!,
+      profit: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}profit'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      location: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}location'])!,
+      importedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}imported_at'])!,
+    );
+  }
+
+  @override
+  $ArchiveServiceItemsTable createAlias(String alias) {
+    return $ArchiveServiceItemsTable(attachedDatabase, alias);
+  }
+}
+
+class ArchiveServiceItem extends DataClass
+    implements Insertable<ArchiveServiceItem> {
+  final int id;
+  final String serviceCode;
+  final String itemCode;
+  final String itemName;
+  final double qty;
+  final int unitPrice;
+  final int amount;
+  final int hpp;
+  final int profit;
+  final String kind;
+  final String location;
+  final DateTime importedAt;
+  const ArchiveServiceItem(
+      {required this.id,
+      required this.serviceCode,
+      required this.itemCode,
+      required this.itemName,
+      required this.qty,
+      required this.unitPrice,
+      required this.amount,
+      required this.hpp,
+      required this.profit,
+      required this.kind,
+      required this.location,
+      required this.importedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['service_code'] = Variable<String>(serviceCode);
+    map['item_code'] = Variable<String>(itemCode);
+    map['item_name'] = Variable<String>(itemName);
+    map['qty'] = Variable<double>(qty);
+    map['unit_price'] = Variable<int>(unitPrice);
+    map['amount'] = Variable<int>(amount);
+    map['hpp'] = Variable<int>(hpp);
+    map['profit'] = Variable<int>(profit);
+    map['kind'] = Variable<String>(kind);
+    map['location'] = Variable<String>(location);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    return map;
+  }
+
+  ArchiveServiceItemsCompanion toCompanion(bool nullToAbsent) {
+    return ArchiveServiceItemsCompanion(
+      id: Value(id),
+      serviceCode: Value(serviceCode),
+      itemCode: Value(itemCode),
+      itemName: Value(itemName),
+      qty: Value(qty),
+      unitPrice: Value(unitPrice),
+      amount: Value(amount),
+      hpp: Value(hpp),
+      profit: Value(profit),
+      kind: Value(kind),
+      location: Value(location),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory ArchiveServiceItem.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchiveServiceItem(
+      id: serializer.fromJson<int>(json['id']),
+      serviceCode: serializer.fromJson<String>(json['serviceCode']),
+      itemCode: serializer.fromJson<String>(json['itemCode']),
+      itemName: serializer.fromJson<String>(json['itemName']),
+      qty: serializer.fromJson<double>(json['qty']),
+      unitPrice: serializer.fromJson<int>(json['unitPrice']),
+      amount: serializer.fromJson<int>(json['amount']),
+      hpp: serializer.fromJson<int>(json['hpp']),
+      profit: serializer.fromJson<int>(json['profit']),
+      kind: serializer.fromJson<String>(json['kind']),
+      location: serializer.fromJson<String>(json['location']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'serviceCode': serializer.toJson<String>(serviceCode),
+      'itemCode': serializer.toJson<String>(itemCode),
+      'itemName': serializer.toJson<String>(itemName),
+      'qty': serializer.toJson<double>(qty),
+      'unitPrice': serializer.toJson<int>(unitPrice),
+      'amount': serializer.toJson<int>(amount),
+      'hpp': serializer.toJson<int>(hpp),
+      'profit': serializer.toJson<int>(profit),
+      'kind': serializer.toJson<String>(kind),
+      'location': serializer.toJson<String>(location),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+    };
+  }
+
+  ArchiveServiceItem copyWith(
+          {int? id,
+          String? serviceCode,
+          String? itemCode,
+          String? itemName,
+          double? qty,
+          int? unitPrice,
+          int? amount,
+          int? hpp,
+          int? profit,
+          String? kind,
+          String? location,
+          DateTime? importedAt}) =>
+      ArchiveServiceItem(
+        id: id ?? this.id,
+        serviceCode: serviceCode ?? this.serviceCode,
+        itemCode: itemCode ?? this.itemCode,
+        itemName: itemName ?? this.itemName,
+        qty: qty ?? this.qty,
+        unitPrice: unitPrice ?? this.unitPrice,
+        amount: amount ?? this.amount,
+        hpp: hpp ?? this.hpp,
+        profit: profit ?? this.profit,
+        kind: kind ?? this.kind,
+        location: location ?? this.location,
+        importedAt: importedAt ?? this.importedAt,
+      );
+  ArchiveServiceItem copyWithCompanion(ArchiveServiceItemsCompanion data) {
+    return ArchiveServiceItem(
+      id: data.id.present ? data.id.value : this.id,
+      serviceCode:
+          data.serviceCode.present ? data.serviceCode.value : this.serviceCode,
+      itemCode: data.itemCode.present ? data.itemCode.value : this.itemCode,
+      itemName: data.itemName.present ? data.itemName.value : this.itemName,
+      qty: data.qty.present ? data.qty.value : this.qty,
+      unitPrice: data.unitPrice.present ? data.unitPrice.value : this.unitPrice,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      hpp: data.hpp.present ? data.hpp.value : this.hpp,
+      profit: data.profit.present ? data.profit.value : this.profit,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      location: data.location.present ? data.location.value : this.location,
+      importedAt:
+          data.importedAt.present ? data.importedAt.value : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveServiceItem(')
+          ..write('id: $id, ')
+          ..write('serviceCode: $serviceCode, ')
+          ..write('itemCode: $itemCode, ')
+          ..write('itemName: $itemName, ')
+          ..write('qty: $qty, ')
+          ..write('unitPrice: $unitPrice, ')
+          ..write('amount: $amount, ')
+          ..write('hpp: $hpp, ')
+          ..write('profit: $profit, ')
+          ..write('kind: $kind, ')
+          ..write('location: $location, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, serviceCode, itemCode, itemName, qty,
+      unitPrice, amount, hpp, profit, kind, location, importedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchiveServiceItem &&
+          other.id == this.id &&
+          other.serviceCode == this.serviceCode &&
+          other.itemCode == this.itemCode &&
+          other.itemName == this.itemName &&
+          other.qty == this.qty &&
+          other.unitPrice == this.unitPrice &&
+          other.amount == this.amount &&
+          other.hpp == this.hpp &&
+          other.profit == this.profit &&
+          other.kind == this.kind &&
+          other.location == this.location &&
+          other.importedAt == this.importedAt);
+}
+
+class ArchiveServiceItemsCompanion extends UpdateCompanion<ArchiveServiceItem> {
+  final Value<int> id;
+  final Value<String> serviceCode;
+  final Value<String> itemCode;
+  final Value<String> itemName;
+  final Value<double> qty;
+  final Value<int> unitPrice;
+  final Value<int> amount;
+  final Value<int> hpp;
+  final Value<int> profit;
+  final Value<String> kind;
+  final Value<String> location;
+  final Value<DateTime> importedAt;
+  const ArchiveServiceItemsCompanion({
+    this.id = const Value.absent(),
+    this.serviceCode = const Value.absent(),
+    this.itemCode = const Value.absent(),
+    this.itemName = const Value.absent(),
+    this.qty = const Value.absent(),
+    this.unitPrice = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.hpp = const Value.absent(),
+    this.profit = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.location = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  });
+  ArchiveServiceItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required String serviceCode,
+    this.itemCode = const Value.absent(),
+    this.itemName = const Value.absent(),
+    this.qty = const Value.absent(),
+    this.unitPrice = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.hpp = const Value.absent(),
+    this.profit = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.location = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  }) : serviceCode = Value(serviceCode);
+  static Insertable<ArchiveServiceItem> custom({
+    Expression<int>? id,
+    Expression<String>? serviceCode,
+    Expression<String>? itemCode,
+    Expression<String>? itemName,
+    Expression<double>? qty,
+    Expression<int>? unitPrice,
+    Expression<int>? amount,
+    Expression<int>? hpp,
+    Expression<int>? profit,
+    Expression<String>? kind,
+    Expression<String>? location,
+    Expression<DateTime>? importedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (serviceCode != null) 'service_code': serviceCode,
+      if (itemCode != null) 'item_code': itemCode,
+      if (itemName != null) 'item_name': itemName,
+      if (qty != null) 'qty': qty,
+      if (unitPrice != null) 'unit_price': unitPrice,
+      if (amount != null) 'amount': amount,
+      if (hpp != null) 'hpp': hpp,
+      if (profit != null) 'profit': profit,
+      if (kind != null) 'kind': kind,
+      if (location != null) 'location': location,
+      if (importedAt != null) 'imported_at': importedAt,
+    });
+  }
+
+  ArchiveServiceItemsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? serviceCode,
+      Value<String>? itemCode,
+      Value<String>? itemName,
+      Value<double>? qty,
+      Value<int>? unitPrice,
+      Value<int>? amount,
+      Value<int>? hpp,
+      Value<int>? profit,
+      Value<String>? kind,
+      Value<String>? location,
+      Value<DateTime>? importedAt}) {
+    return ArchiveServiceItemsCompanion(
+      id: id ?? this.id,
+      serviceCode: serviceCode ?? this.serviceCode,
+      itemCode: itemCode ?? this.itemCode,
+      itemName: itemName ?? this.itemName,
+      qty: qty ?? this.qty,
+      unitPrice: unitPrice ?? this.unitPrice,
+      amount: amount ?? this.amount,
+      hpp: hpp ?? this.hpp,
+      profit: profit ?? this.profit,
+      kind: kind ?? this.kind,
+      location: location ?? this.location,
+      importedAt: importedAt ?? this.importedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (serviceCode.present) {
+      map['service_code'] = Variable<String>(serviceCode.value);
+    }
+    if (itemCode.present) {
+      map['item_code'] = Variable<String>(itemCode.value);
+    }
+    if (itemName.present) {
+      map['item_name'] = Variable<String>(itemName.value);
+    }
+    if (qty.present) {
+      map['qty'] = Variable<double>(qty.value);
+    }
+    if (unitPrice.present) {
+      map['unit_price'] = Variable<int>(unitPrice.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (hpp.present) {
+      map['hpp'] = Variable<int>(hpp.value);
+    }
+    if (profit.present) {
+      map['profit'] = Variable<int>(profit.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (location.present) {
+      map['location'] = Variable<String>(location.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveServiceItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('serviceCode: $serviceCode, ')
+          ..write('itemCode: $itemCode, ')
+          ..write('itemName: $itemName, ')
+          ..write('qty: $qty, ')
+          ..write('unitPrice: $unitPrice, ')
+          ..write('amount: $amount, ')
+          ..write('hpp: $hpp, ')
+          ..write('profit: $profit, ')
+          ..write('kind: $kind, ')
+          ..write('location: $location, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $UsersTable users = $UsersTable(this);
   late final $ServiceOrdersTable serviceOrders = $ServiceOrdersTable(this);
   late final $ServiceLogsTable serviceLogs = $ServiceLogsTable(this);
+  late final $ArchiveCustomersTable archiveCustomers =
+      $ArchiveCustomersTable(this);
+  late final $ArchiveServicesTable archiveServices =
+      $ArchiveServicesTable(this);
+  late final $ArchiveServiceItemsTable archiveServiceItems =
+      $ArchiveServiceItemsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [users, serviceOrders, serviceLogs];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        users,
+        serviceOrders,
+        serviceLogs,
+        archiveCustomers,
+        archiveServices,
+        archiveServiceItems
+      ];
 }
 
 typedef $$UsersTableCreateCompanionBuilder = UsersCompanion Function({
@@ -3564,6 +5723,1003 @@ typedef $$ServiceLogsTableProcessedTableManager = ProcessedTableManager<
     (ServiceLog, BaseReferences<_$AppDatabase, $ServiceLogsTable, ServiceLog>),
     ServiceLog,
     PrefetchHooks Function()>;
+typedef $$ArchiveCustomersTableCreateCompanionBuilder
+    = ArchiveCustomersCompanion Function({
+  Value<int> id,
+  required String code,
+  Value<String> name,
+  Value<String> address,
+  Value<String> phone,
+  Value<String> area,
+  Value<String> sales,
+  Value<DateTime> importedAt,
+});
+typedef $$ArchiveCustomersTableUpdateCompanionBuilder
+    = ArchiveCustomersCompanion Function({
+  Value<int> id,
+  Value<String> code,
+  Value<String> name,
+  Value<String> address,
+  Value<String> phone,
+  Value<String> area,
+  Value<String> sales,
+  Value<DateTime> importedAt,
+});
+
+class $$ArchiveCustomersTableFilterComposer
+    extends Composer<_$AppDatabase, $ArchiveCustomersTable> {
+  $$ArchiveCustomersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get code => $composableBuilder(
+      column: $table.code, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get address => $composableBuilder(
+      column: $table.address, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get area => $composableBuilder(
+      column: $table.area, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sales => $composableBuilder(
+      column: $table.sales, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ArchiveCustomersTableOrderingComposer
+    extends Composer<_$AppDatabase, $ArchiveCustomersTable> {
+  $$ArchiveCustomersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get code => $composableBuilder(
+      column: $table.code, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get address => $composableBuilder(
+      column: $table.address, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get area => $composableBuilder(
+      column: $table.area, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sales => $composableBuilder(
+      column: $table.sales, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ArchiveCustomersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ArchiveCustomersTable> {
+  $$ArchiveCustomersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get area =>
+      $composableBuilder(column: $table.area, builder: (column) => column);
+
+  GeneratedColumn<String> get sales =>
+      $composableBuilder(column: $table.sales, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => column);
+}
+
+class $$ArchiveCustomersTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ArchiveCustomersTable,
+    ArchiveCustomer,
+    $$ArchiveCustomersTableFilterComposer,
+    $$ArchiveCustomersTableOrderingComposer,
+    $$ArchiveCustomersTableAnnotationComposer,
+    $$ArchiveCustomersTableCreateCompanionBuilder,
+    $$ArchiveCustomersTableUpdateCompanionBuilder,
+    (
+      ArchiveCustomer,
+      BaseReferences<_$AppDatabase, $ArchiveCustomersTable, ArchiveCustomer>
+    ),
+    ArchiveCustomer,
+    PrefetchHooks Function()> {
+  $$ArchiveCustomersTableTableManager(
+      _$AppDatabase db, $ArchiveCustomersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArchiveCustomersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArchiveCustomersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArchiveCustomersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> code = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> address = const Value.absent(),
+            Value<String> phone = const Value.absent(),
+            Value<String> area = const Value.absent(),
+            Value<String> sales = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveCustomersCompanion(
+            id: id,
+            code: code,
+            name: name,
+            address: address,
+            phone: phone,
+            area: area,
+            sales: sales,
+            importedAt: importedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String code,
+            Value<String> name = const Value.absent(),
+            Value<String> address = const Value.absent(),
+            Value<String> phone = const Value.absent(),
+            Value<String> area = const Value.absent(),
+            Value<String> sales = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveCustomersCompanion.insert(
+            id: id,
+            code: code,
+            name: name,
+            address: address,
+            phone: phone,
+            area: area,
+            sales: sales,
+            importedAt: importedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ArchiveCustomersTable, ArchiveCustomer>(table),
+                    BaseReferences<_$AppDatabase, $ArchiveCustomersTable,
+                        ArchiveCustomer>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ArchiveCustomersTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ArchiveCustomersTable,
+    ArchiveCustomer,
+    $$ArchiveCustomersTableFilterComposer,
+    $$ArchiveCustomersTableOrderingComposer,
+    $$ArchiveCustomersTableAnnotationComposer,
+    $$ArchiveCustomersTableCreateCompanionBuilder,
+    $$ArchiveCustomersTableUpdateCompanionBuilder,
+    (
+      ArchiveCustomer,
+      BaseReferences<_$AppDatabase, $ArchiveCustomersTable, ArchiveCustomer>
+    ),
+    ArchiveCustomer,
+    PrefetchHooks Function()>;
+typedef $$ArchiveServicesTableCreateCompanionBuilder = ArchiveServicesCompanion
+    Function({
+  Value<int> id,
+  required String serviceCode,
+  Value<DateTime?> serviceDate,
+  Value<String> customerCode,
+  Value<String> customerName,
+  Value<String> customerAddress,
+  Value<String> customerPhone,
+  Value<String> brand,
+  Value<String> modelType,
+  Value<String> serialOrImei,
+  Value<String> complaints,
+  Value<String> accessories,
+  Value<int> serviceFee,
+  Value<int> sparePartFee,
+  Value<int> discount,
+  Value<int> totalAmount,
+  Value<int> totalHpp,
+  Value<int> totalProfit,
+  Value<DateTime?> paidDate,
+  Value<DateTime?> returnDate,
+  Value<String> operatorName,
+  Value<String> technicianName,
+  Value<String> paymentMethod,
+  required String statusCode,
+  Value<String> rawStatus,
+  Value<DateTime> importedAt,
+});
+typedef $$ArchiveServicesTableUpdateCompanionBuilder = ArchiveServicesCompanion
+    Function({
+  Value<int> id,
+  Value<String> serviceCode,
+  Value<DateTime?> serviceDate,
+  Value<String> customerCode,
+  Value<String> customerName,
+  Value<String> customerAddress,
+  Value<String> customerPhone,
+  Value<String> brand,
+  Value<String> modelType,
+  Value<String> serialOrImei,
+  Value<String> complaints,
+  Value<String> accessories,
+  Value<int> serviceFee,
+  Value<int> sparePartFee,
+  Value<int> discount,
+  Value<int> totalAmount,
+  Value<int> totalHpp,
+  Value<int> totalProfit,
+  Value<DateTime?> paidDate,
+  Value<DateTime?> returnDate,
+  Value<String> operatorName,
+  Value<String> technicianName,
+  Value<String> paymentMethod,
+  Value<String> statusCode,
+  Value<String> rawStatus,
+  Value<DateTime> importedAt,
+});
+
+class $$ArchiveServicesTableFilterComposer
+    extends Composer<_$AppDatabase, $ArchiveServicesTable> {
+  $$ArchiveServicesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get serviceDate => $composableBuilder(
+      column: $table.serviceDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customerCode => $composableBuilder(
+      column: $table.customerCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customerName => $composableBuilder(
+      column: $table.customerName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customerAddress => $composableBuilder(
+      column: $table.customerAddress,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customerPhone => $composableBuilder(
+      column: $table.customerPhone, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get brand => $composableBuilder(
+      column: $table.brand, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get modelType => $composableBuilder(
+      column: $table.modelType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get serialOrImei => $composableBuilder(
+      column: $table.serialOrImei, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get complaints => $composableBuilder(
+      column: $table.complaints, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get accessories => $composableBuilder(
+      column: $table.accessories, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get serviceFee => $composableBuilder(
+      column: $table.serviceFee, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sparePartFee => $composableBuilder(
+      column: $table.sparePartFee, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get discount => $composableBuilder(
+      column: $table.discount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalAmount => $composableBuilder(
+      column: $table.totalAmount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalHpp => $composableBuilder(
+      column: $table.totalHpp, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalProfit => $composableBuilder(
+      column: $table.totalProfit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get paidDate => $composableBuilder(
+      column: $table.paidDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get returnDate => $composableBuilder(
+      column: $table.returnDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get operatorName => $composableBuilder(
+      column: $table.operatorName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get technicianName => $composableBuilder(
+      column: $table.technicianName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get statusCode => $composableBuilder(
+      column: $table.statusCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rawStatus => $composableBuilder(
+      column: $table.rawStatus, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ArchiveServicesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ArchiveServicesTable> {
+  $$ArchiveServicesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get serviceDate => $composableBuilder(
+      column: $table.serviceDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customerCode => $composableBuilder(
+      column: $table.customerCode,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customerName => $composableBuilder(
+      column: $table.customerName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customerAddress => $composableBuilder(
+      column: $table.customerAddress,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customerPhone => $composableBuilder(
+      column: $table.customerPhone,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get brand => $composableBuilder(
+      column: $table.brand, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get modelType => $composableBuilder(
+      column: $table.modelType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get serialOrImei => $composableBuilder(
+      column: $table.serialOrImei,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get complaints => $composableBuilder(
+      column: $table.complaints, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get accessories => $composableBuilder(
+      column: $table.accessories, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get serviceFee => $composableBuilder(
+      column: $table.serviceFee, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sparePartFee => $composableBuilder(
+      column: $table.sparePartFee,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get discount => $composableBuilder(
+      column: $table.discount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalAmount => $composableBuilder(
+      column: $table.totalAmount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalHpp => $composableBuilder(
+      column: $table.totalHpp, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalProfit => $composableBuilder(
+      column: $table.totalProfit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get paidDate => $composableBuilder(
+      column: $table.paidDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get returnDate => $composableBuilder(
+      column: $table.returnDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get operatorName => $composableBuilder(
+      column: $table.operatorName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get technicianName => $composableBuilder(
+      column: $table.technicianName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get statusCode => $composableBuilder(
+      column: $table.statusCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rawStatus => $composableBuilder(
+      column: $table.rawStatus, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ArchiveServicesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ArchiveServicesTable> {
+  $$ArchiveServicesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get serviceDate => $composableBuilder(
+      column: $table.serviceDate, builder: (column) => column);
+
+  GeneratedColumn<String> get customerCode => $composableBuilder(
+      column: $table.customerCode, builder: (column) => column);
+
+  GeneratedColumn<String> get customerName => $composableBuilder(
+      column: $table.customerName, builder: (column) => column);
+
+  GeneratedColumn<String> get customerAddress => $composableBuilder(
+      column: $table.customerAddress, builder: (column) => column);
+
+  GeneratedColumn<String> get customerPhone => $composableBuilder(
+      column: $table.customerPhone, builder: (column) => column);
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get modelType =>
+      $composableBuilder(column: $table.modelType, builder: (column) => column);
+
+  GeneratedColumn<String> get serialOrImei => $composableBuilder(
+      column: $table.serialOrImei, builder: (column) => column);
+
+  GeneratedColumn<String> get complaints => $composableBuilder(
+      column: $table.complaints, builder: (column) => column);
+
+  GeneratedColumn<String> get accessories => $composableBuilder(
+      column: $table.accessories, builder: (column) => column);
+
+  GeneratedColumn<int> get serviceFee => $composableBuilder(
+      column: $table.serviceFee, builder: (column) => column);
+
+  GeneratedColumn<int> get sparePartFee => $composableBuilder(
+      column: $table.sparePartFee, builder: (column) => column);
+
+  GeneratedColumn<int> get discount =>
+      $composableBuilder(column: $table.discount, builder: (column) => column);
+
+  GeneratedColumn<int> get totalAmount => $composableBuilder(
+      column: $table.totalAmount, builder: (column) => column);
+
+  GeneratedColumn<int> get totalHpp =>
+      $composableBuilder(column: $table.totalHpp, builder: (column) => column);
+
+  GeneratedColumn<int> get totalProfit => $composableBuilder(
+      column: $table.totalProfit, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get paidDate =>
+      $composableBuilder(column: $table.paidDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get returnDate => $composableBuilder(
+      column: $table.returnDate, builder: (column) => column);
+
+  GeneratedColumn<String> get operatorName => $composableBuilder(
+      column: $table.operatorName, builder: (column) => column);
+
+  GeneratedColumn<String> get technicianName => $composableBuilder(
+      column: $table.technicianName, builder: (column) => column);
+
+  GeneratedColumn<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => column);
+
+  GeneratedColumn<String> get statusCode => $composableBuilder(
+      column: $table.statusCode, builder: (column) => column);
+
+  GeneratedColumn<String> get rawStatus =>
+      $composableBuilder(column: $table.rawStatus, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => column);
+}
+
+class $$ArchiveServicesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ArchiveServicesTable,
+    ArchiveService,
+    $$ArchiveServicesTableFilterComposer,
+    $$ArchiveServicesTableOrderingComposer,
+    $$ArchiveServicesTableAnnotationComposer,
+    $$ArchiveServicesTableCreateCompanionBuilder,
+    $$ArchiveServicesTableUpdateCompanionBuilder,
+    (
+      ArchiveService,
+      BaseReferences<_$AppDatabase, $ArchiveServicesTable, ArchiveService>
+    ),
+    ArchiveService,
+    PrefetchHooks Function()> {
+  $$ArchiveServicesTableTableManager(
+      _$AppDatabase db, $ArchiveServicesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArchiveServicesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArchiveServicesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArchiveServicesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> serviceCode = const Value.absent(),
+            Value<DateTime?> serviceDate = const Value.absent(),
+            Value<String> customerCode = const Value.absent(),
+            Value<String> customerName = const Value.absent(),
+            Value<String> customerAddress = const Value.absent(),
+            Value<String> customerPhone = const Value.absent(),
+            Value<String> brand = const Value.absent(),
+            Value<String> modelType = const Value.absent(),
+            Value<String> serialOrImei = const Value.absent(),
+            Value<String> complaints = const Value.absent(),
+            Value<String> accessories = const Value.absent(),
+            Value<int> serviceFee = const Value.absent(),
+            Value<int> sparePartFee = const Value.absent(),
+            Value<int> discount = const Value.absent(),
+            Value<int> totalAmount = const Value.absent(),
+            Value<int> totalHpp = const Value.absent(),
+            Value<int> totalProfit = const Value.absent(),
+            Value<DateTime?> paidDate = const Value.absent(),
+            Value<DateTime?> returnDate = const Value.absent(),
+            Value<String> operatorName = const Value.absent(),
+            Value<String> technicianName = const Value.absent(),
+            Value<String> paymentMethod = const Value.absent(),
+            Value<String> statusCode = const Value.absent(),
+            Value<String> rawStatus = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveServicesCompanion(
+            id: id,
+            serviceCode: serviceCode,
+            serviceDate: serviceDate,
+            customerCode: customerCode,
+            customerName: customerName,
+            customerAddress: customerAddress,
+            customerPhone: customerPhone,
+            brand: brand,
+            modelType: modelType,
+            serialOrImei: serialOrImei,
+            complaints: complaints,
+            accessories: accessories,
+            serviceFee: serviceFee,
+            sparePartFee: sparePartFee,
+            discount: discount,
+            totalAmount: totalAmount,
+            totalHpp: totalHpp,
+            totalProfit: totalProfit,
+            paidDate: paidDate,
+            returnDate: returnDate,
+            operatorName: operatorName,
+            technicianName: technicianName,
+            paymentMethod: paymentMethod,
+            statusCode: statusCode,
+            rawStatus: rawStatus,
+            importedAt: importedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String serviceCode,
+            Value<DateTime?> serviceDate = const Value.absent(),
+            Value<String> customerCode = const Value.absent(),
+            Value<String> customerName = const Value.absent(),
+            Value<String> customerAddress = const Value.absent(),
+            Value<String> customerPhone = const Value.absent(),
+            Value<String> brand = const Value.absent(),
+            Value<String> modelType = const Value.absent(),
+            Value<String> serialOrImei = const Value.absent(),
+            Value<String> complaints = const Value.absent(),
+            Value<String> accessories = const Value.absent(),
+            Value<int> serviceFee = const Value.absent(),
+            Value<int> sparePartFee = const Value.absent(),
+            Value<int> discount = const Value.absent(),
+            Value<int> totalAmount = const Value.absent(),
+            Value<int> totalHpp = const Value.absent(),
+            Value<int> totalProfit = const Value.absent(),
+            Value<DateTime?> paidDate = const Value.absent(),
+            Value<DateTime?> returnDate = const Value.absent(),
+            Value<String> operatorName = const Value.absent(),
+            Value<String> technicianName = const Value.absent(),
+            Value<String> paymentMethod = const Value.absent(),
+            required String statusCode,
+            Value<String> rawStatus = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveServicesCompanion.insert(
+            id: id,
+            serviceCode: serviceCode,
+            serviceDate: serviceDate,
+            customerCode: customerCode,
+            customerName: customerName,
+            customerAddress: customerAddress,
+            customerPhone: customerPhone,
+            brand: brand,
+            modelType: modelType,
+            serialOrImei: serialOrImei,
+            complaints: complaints,
+            accessories: accessories,
+            serviceFee: serviceFee,
+            sparePartFee: sparePartFee,
+            discount: discount,
+            totalAmount: totalAmount,
+            totalHpp: totalHpp,
+            totalProfit: totalProfit,
+            paidDate: paidDate,
+            returnDate: returnDate,
+            operatorName: operatorName,
+            technicianName: technicianName,
+            paymentMethod: paymentMethod,
+            statusCode: statusCode,
+            rawStatus: rawStatus,
+            importedAt: importedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ArchiveServicesTable, ArchiveService>(table),
+                    BaseReferences<_$AppDatabase, $ArchiveServicesTable,
+                        ArchiveService>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ArchiveServicesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ArchiveServicesTable,
+    ArchiveService,
+    $$ArchiveServicesTableFilterComposer,
+    $$ArchiveServicesTableOrderingComposer,
+    $$ArchiveServicesTableAnnotationComposer,
+    $$ArchiveServicesTableCreateCompanionBuilder,
+    $$ArchiveServicesTableUpdateCompanionBuilder,
+    (
+      ArchiveService,
+      BaseReferences<_$AppDatabase, $ArchiveServicesTable, ArchiveService>
+    ),
+    ArchiveService,
+    PrefetchHooks Function()>;
+typedef $$ArchiveServiceItemsTableCreateCompanionBuilder
+    = ArchiveServiceItemsCompanion Function({
+  Value<int> id,
+  required String serviceCode,
+  Value<String> itemCode,
+  Value<String> itemName,
+  Value<double> qty,
+  Value<int> unitPrice,
+  Value<int> amount,
+  Value<int> hpp,
+  Value<int> profit,
+  Value<String> kind,
+  Value<String> location,
+  Value<DateTime> importedAt,
+});
+typedef $$ArchiveServiceItemsTableUpdateCompanionBuilder
+    = ArchiveServiceItemsCompanion Function({
+  Value<int> id,
+  Value<String> serviceCode,
+  Value<String> itemCode,
+  Value<String> itemName,
+  Value<double> qty,
+  Value<int> unitPrice,
+  Value<int> amount,
+  Value<int> hpp,
+  Value<int> profit,
+  Value<String> kind,
+  Value<String> location,
+  Value<DateTime> importedAt,
+});
+
+class $$ArchiveServiceItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $ArchiveServiceItemsTable> {
+  $$ArchiveServiceItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get itemCode => $composableBuilder(
+      column: $table.itemCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get itemName => $composableBuilder(
+      column: $table.itemName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get qty => $composableBuilder(
+      column: $table.qty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unitPrice => $composableBuilder(
+      column: $table.unitPrice, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get hpp => $composableBuilder(
+      column: $table.hpp, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get profit => $composableBuilder(
+      column: $table.profit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get location => $composableBuilder(
+      column: $table.location, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ArchiveServiceItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ArchiveServiceItemsTable> {
+  $$ArchiveServiceItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get itemCode => $composableBuilder(
+      column: $table.itemCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get itemName => $composableBuilder(
+      column: $table.itemName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get qty => $composableBuilder(
+      column: $table.qty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unitPrice => $composableBuilder(
+      column: $table.unitPrice, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get hpp => $composableBuilder(
+      column: $table.hpp, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get profit => $composableBuilder(
+      column: $table.profit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get location => $composableBuilder(
+      column: $table.location, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ArchiveServiceItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ArchiveServiceItemsTable> {
+  $$ArchiveServiceItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get serviceCode => $composableBuilder(
+      column: $table.serviceCode, builder: (column) => column);
+
+  GeneratedColumn<String> get itemCode =>
+      $composableBuilder(column: $table.itemCode, builder: (column) => column);
+
+  GeneratedColumn<String> get itemName =>
+      $composableBuilder(column: $table.itemName, builder: (column) => column);
+
+  GeneratedColumn<double> get qty =>
+      $composableBuilder(column: $table.qty, builder: (column) => column);
+
+  GeneratedColumn<int> get unitPrice =>
+      $composableBuilder(column: $table.unitPrice, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<int> get hpp =>
+      $composableBuilder(column: $table.hpp, builder: (column) => column);
+
+  GeneratedColumn<int> get profit =>
+      $composableBuilder(column: $table.profit, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get location =>
+      $composableBuilder(column: $table.location, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+      column: $table.importedAt, builder: (column) => column);
+}
+
+class $$ArchiveServiceItemsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ArchiveServiceItemsTable,
+    ArchiveServiceItem,
+    $$ArchiveServiceItemsTableFilterComposer,
+    $$ArchiveServiceItemsTableOrderingComposer,
+    $$ArchiveServiceItemsTableAnnotationComposer,
+    $$ArchiveServiceItemsTableCreateCompanionBuilder,
+    $$ArchiveServiceItemsTableUpdateCompanionBuilder,
+    (
+      ArchiveServiceItem,
+      BaseReferences<_$AppDatabase, $ArchiveServiceItemsTable,
+          ArchiveServiceItem>
+    ),
+    ArchiveServiceItem,
+    PrefetchHooks Function()> {
+  $$ArchiveServiceItemsTableTableManager(
+      _$AppDatabase db, $ArchiveServiceItemsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArchiveServiceItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArchiveServiceItemsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArchiveServiceItemsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> serviceCode = const Value.absent(),
+            Value<String> itemCode = const Value.absent(),
+            Value<String> itemName = const Value.absent(),
+            Value<double> qty = const Value.absent(),
+            Value<int> unitPrice = const Value.absent(),
+            Value<int> amount = const Value.absent(),
+            Value<int> hpp = const Value.absent(),
+            Value<int> profit = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> location = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveServiceItemsCompanion(
+            id: id,
+            serviceCode: serviceCode,
+            itemCode: itemCode,
+            itemName: itemName,
+            qty: qty,
+            unitPrice: unitPrice,
+            amount: amount,
+            hpp: hpp,
+            profit: profit,
+            kind: kind,
+            location: location,
+            importedAt: importedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String serviceCode,
+            Value<String> itemCode = const Value.absent(),
+            Value<String> itemName = const Value.absent(),
+            Value<double> qty = const Value.absent(),
+            Value<int> unitPrice = const Value.absent(),
+            Value<int> amount = const Value.absent(),
+            Value<int> hpp = const Value.absent(),
+            Value<int> profit = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> location = const Value.absent(),
+            Value<DateTime> importedAt = const Value.absent(),
+          }) =>
+              ArchiveServiceItemsCompanion.insert(
+            id: id,
+            serviceCode: serviceCode,
+            itemCode: itemCode,
+            itemName: itemName,
+            qty: qty,
+            unitPrice: unitPrice,
+            amount: amount,
+            hpp: hpp,
+            profit: profit,
+            kind: kind,
+            location: location,
+            importedAt: importedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ArchiveServiceItemsTable, ArchiveServiceItem>(
+                        table),
+                    BaseReferences<_$AppDatabase, $ArchiveServiceItemsTable,
+                        ArchiveServiceItem>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ArchiveServiceItemsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ArchiveServiceItemsTable,
+    ArchiveServiceItem,
+    $$ArchiveServiceItemsTableFilterComposer,
+    $$ArchiveServiceItemsTableOrderingComposer,
+    $$ArchiveServiceItemsTableAnnotationComposer,
+    $$ArchiveServiceItemsTableCreateCompanionBuilder,
+    $$ArchiveServiceItemsTableUpdateCompanionBuilder,
+    (
+      ArchiveServiceItem,
+      BaseReferences<_$AppDatabase, $ArchiveServiceItemsTable,
+          ArchiveServiceItem>
+    ),
+    ArchiveServiceItem,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3574,4 +6730,10 @@ class $AppDatabaseManager {
       $$ServiceOrdersTableTableManager(_db, _db.serviceOrders);
   $$ServiceLogsTableTableManager get serviceLogs =>
       $$ServiceLogsTableTableManager(_db, _db.serviceLogs);
+  $$ArchiveCustomersTableTableManager get archiveCustomers =>
+      $$ArchiveCustomersTableTableManager(_db, _db.archiveCustomers);
+  $$ArchiveServicesTableTableManager get archiveServices =>
+      $$ArchiveServicesTableTableManager(_db, _db.archiveServices);
+  $$ArchiveServiceItemsTableTableManager get archiveServiceItems =>
+      $$ArchiveServiceItemsTableTableManager(_db, _db.archiveServiceItems);
 }

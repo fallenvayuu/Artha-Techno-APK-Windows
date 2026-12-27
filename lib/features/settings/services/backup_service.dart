@@ -52,6 +52,33 @@ class BackupService {
     return backupFile;
   }
 
+  /// Membuat backup otomatis database SQLite lokal sebelum impor arsip `.SQL`.
+  /// Menyimpan ke subfolder `backups/` di samping database utama.
+  static Future<File> createAutoPreImportBackup(AppDatabase db) async {
+    await db.flushForBackup();
+    final dbFile = await getDatabaseFile();
+    if (!await dbFile.exists()) {
+      throw StateError('File database lokal tidak ditemukan.');
+    }
+
+    final backupsDir = Directory(p.join(dbFile.parent.path, 'backups'));
+    if (!await backupsDir.exists()) {
+      await backupsDir.create(recursive: true);
+    }
+
+    final backupFile = File(
+      p.join(
+        backupsDir.path,
+        'pre_import_arsip_${AppFormatters.fileStamp()}.sqlite',
+      ),
+    );
+    await dbFile.copy(backupFile.path);
+    if (!await backupFile.exists() || await backupFile.length() == 0) {
+      throw StateError('Gagal membuat backup otomatis sebelum impor.');
+    }
+    return backupFile;
+  }
+
   /// Memilih file backup `.sqlite` / `.db`, memvalidasi header SQLite,
   /// lalu mengganti file database lokal (pemanggil wajib menutup DB dulu & invalidate provider).
   static Future<String?> pickAndValidateBackupFile() async {

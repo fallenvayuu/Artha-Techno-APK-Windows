@@ -15,6 +15,8 @@ import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/update_banner.dart';
+import '../../archive/presentation/legacy_archive_page.dart';
+import '../../archive/presentation/widgets/import_mysql_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../printer/presentation/printer_settings_page.dart';
 import '../../reports/presentation/reports_page.dart';
@@ -156,6 +158,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   },
                 ),
                 const Divider(height: 1),
+                if (PlatformInfo.isWindows) ...[
+                  ListTile(
+                    leading: const Icon(Icons.archive_outlined),
+                    title: const Text('Arsip Lama (MySQL)'),
+                    subtitle: const Text(
+                      'Lihat data servis impor lokal Windows (tidak masuk Firestore/HP)',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const LegacyArchivePage(),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                ],
+                if (PlatformInfo.isWindows && isAdmin) ...[
+                  ListTile(
+                    leading: const Icon(Icons.upload_file_rounded),
+                    title: const Text('Import Database (MySQL .SQL)'),
+                    subtitle: const Text(
+                      'Khusus Admin • Backup otomatis • Hanya tabel servis, pelanggan & itemservis',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => showImportMysqlDialog(context, ref),
+                  ),
+                  const Divider(height: 1),
+                ],
                 if (isAdmin) ...[
                   ListTile(
                     leading: const Icon(Icons.manage_accounts_outlined),
@@ -549,7 +581,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: const Text(AppConstants.appName),
                   subtitle: Text(
                     PlatformInfo.isWindows
-                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.3.0'})\n'
+                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.4.0'})\n'
                             'Sinkronisasi: Cloud Firestore REST API v1 (SLA produksi resmi) • Database lokal SQLite (Drift) tetap aman.'
                         : 'Tracking Proses Servis & Alarm Otomatis\nDatabase SQLite (Drift) + Firebase Cloud Sync • Rupiah (IDR)',
                   ),
