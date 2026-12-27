@@ -49,7 +49,7 @@ class ExcelExportService {
     for (final o in summary.orders) {
       final status = ServiceStatus.fromCode(o.status);
       sheet.appendRow([
-        TextCellValue(o.serviceCode),
+        TextCellValue(AppFormatters.formatServiceCodeDisplay(o.serviceCode)),
         TextCellValue(AppFormatters.dateTime(o.receivedAt)),
         TextCellValue(o.customerName),
         TextCellValue(o.customerPhone),

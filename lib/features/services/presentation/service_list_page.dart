@@ -170,6 +170,8 @@ class _ServiceListPageState extends ConsumerState<ServiceListPage> {
                   if (query.isEmpty) return true;
                   final haystack = [
                     o.serviceCode,
+                    if (AppFormatters.isProvisionalServiceCode(o.serviceCode))
+                      'sementara',
                     o.customerName,
                     o.customerPhone,
                     o.deviceType,
@@ -329,6 +331,32 @@ class _ServiceDataTable extends StatelessWidget {
                                     fontSize: 12.5,
                                   ),
                                 ),
+                                if (AppFormatters.isProvisionalServiceCode(
+                                    order.serviceCode))
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFD97706)
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: const Color(0xFFD97706)
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Sementara',
+                                      style: TextStyle(
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
                                 Text(
                                   AppFormatters.dateNumeric(order.receivedAt),
                                   style: TextStyle(

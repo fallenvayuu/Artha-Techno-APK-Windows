@@ -323,7 +323,7 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
                 Icon(Icons.warning_rounded, color: Color(0xFFB91C1C), size: 30),
                 SizedBox(width: 10),
                 Text(
-                  'SRV-TEST-0001 • CONTOH SIMULASI',
+                  'LPTP-TEST-0001 • CONTOH SIMULASI',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 16,
@@ -421,6 +421,29 @@ class _DangerAlertCard extends StatelessWidget {
                         color: Color(0xFF0F172A),
                       ),
                     ),
+                    if (AppFormatters.isProvisionalServiceCode(
+                        order.serviceCode))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: const Color(0xFFD97706),
+                          ),
+                        ),
+                        child: const Text(
+                          'Sementara',
+                          style: TextStyle(
+                            color: Color(0xFF92400E),
+                            fontSize: 10.8,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,

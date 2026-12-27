@@ -372,8 +372,7 @@ class $ServiceOrdersTable extends ServiceOrders
       additionalChecks:
           GeneratedColumn.checkTextLength(minTextLength: 3, maxTextLength: 40),
       type: DriftSqlType.string,
-      requiredDuringInsert: true,
-      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+      requiredDuringInsert: true);
   static const VerificationMeta _customerNameMeta =
       const VerificationMeta('customerName');
   @override

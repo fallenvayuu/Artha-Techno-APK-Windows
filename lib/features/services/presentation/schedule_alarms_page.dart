@@ -591,7 +591,7 @@ class _AlarmTile extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${order.deviceType} ${order.brandModel} • ${order.serviceCode}',
+                            '${order.deviceType} ${order.brandModel} • ${AppFormatters.formatServiceCodeDisplay(order.serviceCode)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

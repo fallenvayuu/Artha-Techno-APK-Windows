@@ -63,16 +63,17 @@ enum UserRole {
   }
 }
 
-/// Jenis perangkat servis.
+/// Jenis perangkat servis beserta awalan kode servis (`LPTP-001`, dll.).
 enum ServiceDeviceType {
-  laptop('Laptop', 'Laptop'),
-  komputer('Komputer', 'Komputer'),
-  printer('Printer', 'Printer'),
-  lainnya('Lainnya', 'Lainnya');
+  laptop('Laptop', 'Laptop', 'LPTP'),
+  komputer('Komputer', 'Komputer', 'KOMP'),
+  printer('Printer', 'Printer', 'PRNT'),
+  lainnya('Lainnya', 'Lainnya', 'LAIN');
 
-  const ServiceDeviceType(this.code, this.label);
+  const ServiceDeviceType(this.code, this.label, this.codePrefix);
   final String code;
   final String label;
+  final String codePrefix;
 
   static ServiceDeviceType fromCode(String code) {
     final normalized = code.trim().toLowerCase();

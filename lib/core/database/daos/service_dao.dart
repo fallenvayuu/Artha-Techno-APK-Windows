@@ -28,6 +28,19 @@ class ServiceDashboardSummary {
   final int pickedUpCount;
 }
 
+/// Hasil finalisasi kode sementara (`LPTP-TMP-XXXX`) menjadi nomor urut final (`LPTP-001`).
+class FinalizeCodeResult {
+  const FinalizeCodeResult({
+    required this.order,
+    required this.oldServiceCode,
+    required this.updatedLogs,
+  });
+
+  final ServiceOrder order;
+  final String oldServiceCode;
+  final List<ServiceLog> updatedLogs;
+}
+
 /// Data lengkap hasil input pembuatan servis baru beserta log awalnya.
 class CreateServiceResult {
   const CreateServiceResult({
@@ -123,6 +136,10 @@ class ServiceDao {
 
   /// Membuat data servis baru + otomatis mengatur jadwal alarm cek (2 & 3 hari)
   /// dan mencatat log pertama.
+  ///
+  /// Jika [explicitServiceCode] diisi (hasil transaksi counter Firestore online),
+  /// kode tersebut langsung dipakai. Jika kosong (offline), kode sementara
+  /// (`LPTP-TMP-XXXX`) dibuat dan otomatis diganti saat kembali online.
   Future<CreateServiceResult> createServiceOrder({
     required String customerName,
     required String customerPhone,
@@ -141,17 +158,27 @@ class ServiceDao {
     required DateTime checkFollowupAt,
     bool startCheckingImmediately = true,
     required User actor,
+    String? syncUuid,
+    String? explicitServiceCode,
   }) async {
     final now = DateTime.now();
-    final syncUuid = _uuid.v4();
-    final code = AppFormatters.generateServiceCode(receivedAt, syncUuid);
+    final resolvedUuid = (syncUuid != null && syncUuid.trim().isNotEmpty)
+        ? syncUuid.trim()
+        : _uuid.v4();
+    final code =
+        (explicitServiceCode != null && explicitServiceCode.trim().isNotEmpty)
+            ? explicitServiceCode.trim()
+            : await _generateUniqueLocalProvisionalCode(
+                deviceType.codePrefix,
+                resolvedUuid,
+              );
     final initialStatus = startCheckingImmediately
         ? ServiceStatus.prosesCek
         : ServiceStatus.diterima;
 
     final orderId = await _db.into(_db.serviceOrders).insert(
           ServiceOrdersCompanion.insert(
-            syncUuid: syncUuid,
+            syncUuid: resolvedUuid,
             serviceCode: code,
             customerName: customerName.trim(),
             customerPhone: Value(customerPhone.trim()),
@@ -177,17 +204,19 @@ class ServiceDao {
         );
 
     final logUuid = _uuid.v4();
+    final isTemp = AppFormatters.isProvisionalServiceCode(code);
     final logId = await _db.into(_db.serviceLogs).insert(
           ServiceLogsCompanion.insert(
             syncUuid: logUuid,
-            serviceOrderUuid: syncUuid,
+            serviceOrderUuid: resolvedUuid,
             serviceCode: Value(code),
             fromStatus: const Value(''),
             toStatus: initialStatus.code,
             actorName: Value(actor.name),
             actorRole: Value(UserRole.fromCode(actor.role).label),
             note: Value(
-              'Servis diterima (${deviceType.label} ${brandModel.trim()}). '
+              'Servis diterima (${deviceType.label} ${brandModel.trim()})'
+              '${isTemp ? ' [kode sementara offline]' : ''}. '
               'Alarm cek: ${AppFormatters.dateTime(checkAlarmAt)}.',
             ),
             createdAt: Value(now),
@@ -200,6 +229,125 @@ class ServiceDao {
         .getSingle();
 
     return CreateServiceResult(order: order!, log: log);
+  }
+
+  /// Menghasilkan kode sementara unik secara lokal (`LPTP-TMP-9D7D`, dst.).
+  Future<String> _generateUniqueLocalProvisionalCode(
+    String prefix,
+    String syncUuid,
+  ) async {
+    for (final len in const [4, 6, 8, 12]) {
+      final candidate = AppFormatters.generateProvisionalServiceCode(
+        prefix,
+        syncUuid,
+        suffixLength: len,
+      );
+      final existing = await (_db.select(_db.serviceOrders)
+            ..where((o) => o.serviceCode.equals(candidate)))
+          .get();
+      if (existing.isEmpty) return candidate;
+    }
+    return AppFormatters.generateProvisionalServiceCode(
+      prefix,
+      syncUuid,
+      suffixLength: 16,
+    );
+  }
+
+  /// Mengambil seluruh order yang masih memakai kode sementara (`JENIS-TMP-XXXX`),
+  /// diurutkan dari waktu masuk paling awal agar penomoran tetap rapi.
+  Future<List<ServiceOrder>> getProvisionalOrders() async {
+    final all = await (_db.select(_db.serviceOrders)
+          ..orderBy([
+            (o) => OrderingTerm.asc(o.receivedAt),
+            (o) => OrderingTerm.asc(o.id),
+          ]))
+        .get();
+    return all
+        .where((o) => AppFormatters.isProvisionalServiceCode(o.serviceCode))
+        .toList();
+  }
+
+  /// Mengganti kode sementara (`LPTP-TMP-XXXX`) menjadi kode urut final (`LPTP-001`)
+  /// beserta seluruh riwayat `service_logs` milik [syncUuid].
+  Future<FinalizeCodeResult?> finalizeOrderCode({
+    required String syncUuid,
+    required String newServiceCode,
+    User? actor,
+    bool addSystemLog = true,
+  }) async {
+    final cleanNew = newServiceCode.trim();
+    if (cleanNew.isEmpty) return null;
+
+    return _db.transaction(() async {
+      final existing = await getOrderByUuid(syncUuid);
+      if (existing == null) return null;
+
+      final oldCode = existing.serviceCode;
+      if (oldCode == cleanNew) {
+        return FinalizeCodeResult(
+          order: existing,
+          oldServiceCode: oldCode,
+          updatedLogs: const [],
+        );
+      }
+
+      // Jangan pernah menurunkan kode final menjadi kode sementara!
+      if (!AppFormatters.isProvisionalServiceCode(oldCode) &&
+          AppFormatters.isProvisionalServiceCode(cleanNew)) {
+        return FinalizeCodeResult(
+          order: existing,
+          oldServiceCode: oldCode,
+          updatedLogs: const [],
+        );
+      }
+
+      final now = DateTime.now();
+      await (_db.update(_db.serviceOrders)
+            ..where((o) => o.syncUuid.equals(syncUuid)))
+          .write(
+        ServiceOrdersCompanion(
+          serviceCode: Value(cleanNew),
+          updatedAt: Value(now),
+        ),
+      );
+
+      await (_db.update(_db.serviceLogs)
+            ..where((l) => l.serviceOrderUuid.equals(syncUuid)))
+          .write(ServiceLogsCompanion(serviceCode: Value(cleanNew)));
+
+      if (addSystemLog && AppFormatters.isProvisionalServiceCode(oldCode)) {
+        await _db.into(_db.serviceLogs).insert(
+              ServiceLogsCompanion.insert(
+                syncUuid: _uuid.v4(),
+                serviceOrderUuid: syncUuid,
+                serviceCode: Value(cleanNew),
+                fromStatus: Value(existing.status),
+                toStatus: existing.status,
+                actorName: Value(actor?.name ?? 'Sistem'),
+                actorRole: Value(
+                  actor != null ? UserRole.fromCode(actor.role).label : 'Sinkron',
+                ),
+                note: Value(
+                  'Kode sementara $oldCode diperbarui menjadi $cleanNew.',
+                ),
+                createdAt: Value(now),
+              ),
+            );
+      }
+
+      final updatedOrder = (await getOrderByUuid(syncUuid))!;
+      final updatedLogs = await (_db.select(_db.serviceLogs)
+            ..where((l) => l.serviceOrderUuid.equals(syncUuid))
+            ..orderBy([(l) => OrderingTerm.asc(l.createdAt)]))
+          .get();
+
+      return FinalizeCodeResult(
+        order: updatedOrder,
+        oldServiceCode: oldCode,
+        updatedLogs: updatedLogs,
+      );
+    });
   }
 
   /// Memperbarui detail utama servis (tanpa mengubah riwayat lama).
@@ -526,6 +674,11 @@ class ServiceDao {
   }
 
   /// Upsert dari Firebase Firestore (Last-Write-Wins berdasarkan `updatedAt`).
+  ///
+  /// Menjaga aturan kode servis:
+  /// - Kode final (`LPTP-001` atau kode lama `SRV-...`) tidak pernah diturunkan ke kode sementara (`TMP`).
+  /// - Jika lokal masih berkode sementara tetapi remote sudah final, kode lokal selalu diperbarui
+  ///   beserta `service_logs` tanpa menghapus perubahan edit offline yang lebih baru.
   Future<bool> upsertFromRemote(ServiceOrdersCompanion companion) async {
     final uuid = companion.syncUuid.value;
     final existing = await getOrderByUuid(uuid);
@@ -540,13 +693,40 @@ class ServiceDao {
       return true;
     }
 
+    final existingIsProvisional =
+        AppFormatters.isProvisionalServiceCode(existing.serviceCode);
+    final incomingCode = companion.serviceCode.present
+        ? companion.serviceCode.value
+        : existing.serviceCode;
+    final incomingIsProvisional =
+        AppFormatters.isProvisionalServiceCode(incomingCode);
+
     if (incomingUpdated.isBefore(existing.updatedAt)) {
+      if (existingIsProvisional && !incomingIsProvisional) {
+        await (_db.update(_db.serviceOrders)
+              ..where((o) => o.syncUuid.equals(uuid)))
+            .write(ServiceOrdersCompanion(serviceCode: Value(incomingCode)));
+        await (_db.update(_db.serviceLogs)
+              ..where((l) => l.serviceOrderUuid.equals(uuid)))
+            .write(ServiceLogsCompanion(serviceCode: Value(incomingCode)));
+        return true;
+      }
       return false;
     }
 
+    final effectiveCompanion = (!existingIsProvisional && incomingIsProvisional)
+        ? companion.copyWith(serviceCode: Value(existing.serviceCode))
+        : companion;
+
     await (_db.update(_db.serviceOrders)
           ..where((o) => o.syncUuid.equals(uuid)))
-        .write(companion);
+        .write(effectiveCompanion);
+
+    if (existingIsProvisional && !incomingIsProvisional) {
+      await (_db.update(_db.serviceLogs)
+            ..where((l) => l.serviceOrderUuid.equals(uuid)))
+          .write(ServiceLogsCompanion(serviceCode: Value(incomingCode)));
+    }
     return true;
   }
 

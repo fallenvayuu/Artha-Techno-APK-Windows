@@ -35,7 +35,7 @@ class PdfExportService {
       final status = ServiceStatus.fromCode(o.status);
       final cost = o.finalCost > 0 ? o.finalCost : o.estimatedCost;
       return <String>[
-        o.serviceCode,
+        AppFormatters.formatServiceCodeDisplay(o.serviceCode),
         AppFormatters.dateNumeric(o.receivedAt),
         o.customerName,
         '${o.deviceType} ${o.brandModel}',

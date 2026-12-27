@@ -55,6 +55,7 @@ class CustomAlarm {
     this.vibrate = true,
     this.enabled = true,
     this.serviceCode = '',
+    this.serviceOrderUuid = '',
   });
 
   final int id;
@@ -67,6 +68,7 @@ class CustomAlarm {
   final bool vibrate;
   final bool enabled;
   final String serviceCode;
+  final String serviceOrderUuid;
 
   CustomAlarm copyWith({
     int? id,
@@ -79,6 +81,7 @@ class CustomAlarm {
     bool? vibrate,
     bool? enabled,
     String? serviceCode,
+    String? serviceOrderUuid,
   }) {
     return CustomAlarm(
       id: id ?? this.id,
@@ -91,6 +94,7 @@ class CustomAlarm {
       vibrate: vibrate ?? this.vibrate,
       enabled: enabled ?? this.enabled,
       serviceCode: serviceCode ?? this.serviceCode,
+      serviceOrderUuid: serviceOrderUuid ?? this.serviceOrderUuid,
     );
   }
 
@@ -142,6 +146,7 @@ class CustomAlarm {
         'vibrate': vibrate,
         'enabled': enabled,
         'serviceCode': serviceCode,
+        'serviceOrderUuid': serviceOrderUuid,
       };
 
   factory CustomAlarm.fromJson(Map<String, dynamic> json) {
@@ -162,6 +167,7 @@ class CustomAlarm {
       vibrate: json['vibrate'] is bool ? json['vibrate'] as bool : true,
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
       serviceCode: (json['serviceCode'] ?? '').toString(),
+      serviceOrderUuid: (json['serviceOrderUuid'] ?? '').toString(),
     );
   }
 }
@@ -396,6 +402,44 @@ class NativeAlarmService {
     all.removeWhere((a) => a.id == id);
     await _saveCustomAlarms(all);
     if (_supported) await _cancelNative(id);
+  }
+
+  /// Memperbarui `serviceCode` pada alarm lanjutan ketika kode sementara
+  /// (`LPTP-TMP-XXXX`) selesai diganti menjadi nomor urut final (`LPTP-001`).
+  Future<bool> updateServiceCodeLink({
+    required String orderUuid,
+    required String oldServiceCode,
+    required String newServiceCode,
+  }) async {
+    final all = await loadCustomAlarms();
+    var changed = false;
+    final updated = all.map((alarm) {
+      final matchesUuid =
+          alarm.serviceOrderUuid.isNotEmpty && alarm.serviceOrderUuid == orderUuid;
+      final matchesLegacyCode = alarm.serviceOrderUuid.isEmpty &&
+          oldServiceCode.isNotEmpty &&
+          alarm.serviceCode == oldServiceCode;
+      if (matchesUuid || matchesLegacyCode) {
+        changed = true;
+        return alarm.copyWith(
+          serviceCode: newServiceCode,
+          serviceOrderUuid: orderUuid,
+        );
+      }
+      return alarm;
+    }).toList();
+
+    if (!changed) return false;
+    await _saveCustomAlarms(updated);
+
+    if (_supported) {
+      for (final alarm in updated) {
+        if (alarm.serviceOrderUuid == orderUuid && alarm.enabled) {
+          await upsertCustomAlarm(alarm);
+        }
+      }
+    }
+    return true;
   }
 
   /// Sinkronkan seluruh alarm otomatis servis (cek 2-3 hari, kerja 7 hari, ambil 1 bulan)

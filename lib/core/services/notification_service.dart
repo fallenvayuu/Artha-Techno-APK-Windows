@@ -242,8 +242,9 @@ class NotificationService {
     final status = ServiceStatus.fromCode(order.status);
     final alarm = ServiceAlarmHelper.activeAlarmFor(order);
 
+    final codeDisplay = AppFormatters.formatServiceCodeDisplay(order.serviceCode);
     final buffer = StringBuffer(
-      '${order.customerName} • ${order.deviceType} ${order.brandModel} (${order.serviceCode})',
+      '${order.customerName} • ${order.deviceType} ${order.brandModel} ($codeDisplay)',
     );
     if (status == ServiceStatus.dibatalkan && order.cancelReason.isNotEmpty) {
       buffer.write('\nAlasan cancel: ${order.cancelReason}');

@@ -549,7 +549,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: const Text(AppConstants.appName),
                   subtitle: Text(
                     PlatformInfo.isWindows
-                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.2.0'})\n'
+                        ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.3.0'})\n'
                             'Sinkronisasi: Cloud Firestore REST API v1 (SLA produksi resmi) • Database lokal SQLite (Drift) tetap aman.'
                         : 'Tracking Proses Servis & Alarm Otomatis\nDatabase SQLite (Drift) + Firebase Cloud Sync • Rupiah (IDR)',
                   ),

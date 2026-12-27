@@ -204,8 +204,9 @@ class ServiceAlarmHelper {
   static String buildWhatsAppMessage(ServiceOrder order) {
     final status = ServiceStatus.fromCode(order.status);
     final unit = '${order.deviceType} ${order.brandModel}'.trim();
+    final codeDisplay = AppFormatters.formatServiceCodeDisplay(order.serviceCode);
     final header = 'Halo Kak ${order.customerName},\n'
-        'Update dari *${AppConstants.appName}* untuk servis unit *$unit* (Kode: *${order.serviceCode}*):';
+        'Update dari *${AppConstants.appName}* untuk servis unit *$unit* (Kode: *$codeDisplay*):';
 
     switch (status) {
       case ServiceStatus.diterima:

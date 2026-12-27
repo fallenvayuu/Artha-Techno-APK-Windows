@@ -44,11 +44,46 @@ class AppFormatters {
     return digits;
   }
 
-  /// Membuat kode servis pendek unik dan mudah dibaca customer.
-  static String generateServiceCode(DateTime now, String uuidSeed) {
-    final datePart = DateFormat('yyMMdd').format(now);
-    final suffix = uuidSeed.replaceAll('-', '').toUpperCase().substring(0, 4);
-    return 'SRV-$datePart-$suffix';
+  static final RegExp _provisionalCodePattern =
+      RegExp(r'^(LPTP|KOMP|PRNT|LAIN)-TMP-([A-Z0-9]+)$');
+
+  /// Membentuk kode servis urut minimal 3 digit (contoh: `LPTP-001`, `LPTP-1000`).
+  static String formatSequentialServiceCode(String prefix, int sequence) {
+    final normalizedPrefix = prefix.trim().toUpperCase();
+    final safeSeq = sequence < 1 ? 1 : sequence;
+    final numPart = safeSeq.toString().padLeft(3, '0');
+    return '$normalizedPrefix-$numPart';
+  }
+
+  /// Membentuk kode sementara saat offline (contoh: `LPTP-TMP-9D7D`).
+  static String generateProvisionalServiceCode(
+    String prefix,
+    String uuidSeed, {
+    int suffixLength = 4,
+  }) {
+    final normalizedPrefix = prefix.trim().toUpperCase();
+    final cleanHex = uuidSeed.replaceAll('-', '').toUpperCase();
+    final fallbackHex = cleanHex.isEmpty ? '0000' : cleanHex;
+    final len = suffixLength.clamp(4, fallbackHex.length);
+    return '$normalizedPrefix-TMP-${fallbackHex.substring(0, len)}';
+  }
+
+  /// Mengecek apakah [code] adalah kode sementara offline (`JENIS-TMP-XXXX`).
+  /// Kode lama `SRV-...` selalu mengembalikan `false`.
+  static bool isProvisionalServiceCode(String code) {
+    return _provisionalCodePattern.hasMatch(code.trim().toUpperCase());
+  }
+
+  /// Mengambil awalan jenis perangkat (`LPTP`/`KOMP`/`PRNT`/`LAIN`) dari kode sementara.
+  /// Mengembalikan `null` untuk kode lama `SRV-...` atau format lainnya.
+  static String? extractServiceCodePrefix(String code) {
+    final match = _provisionalCodePattern.firstMatch(code.trim().toUpperCase());
+    return match?.group(1);
+  }
+
+  /// Menampilkan kode servis dengan penanda `(Sementara)` bila belum mendapat nomor urut.
+  static String formatServiceCodeDisplay(String code) {
+    return isProvisionalServiceCode(code) ? '$code (Sementara)' : code;
   }
 }
 

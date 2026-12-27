@@ -25,7 +25,7 @@ class Users extends Table {
 class ServiceOrders extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get syncUuid => text().withLength(min: 4, max: 80).unique()();
-  TextColumn get serviceCode => text().withLength(min: 3, max: 40).unique()();
+  TextColumn get serviceCode => text().withLength(min: 3, max: 40)();
 
   // Data customer & unit
   TextColumn get customerName => text().withLength(min: 1, max: 120)();
@@ -113,7 +113,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -129,6 +129,10 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('DROP TABLE IF EXISTS items;');
             await m.createTable(serviceOrders);
             await m.createTable(serviceLogs);
+          }
+          if (from >= 2 && from < 3) {
+            // Lepas constraint UNIQUE pada service_code (sync_uuid tetap UNIQUE sebagai ID internal).
+            await m.alterTable(TableMigration(serviceOrders));
           }
         },
         beforeOpen: (details) async {

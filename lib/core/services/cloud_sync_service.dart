@@ -11,9 +11,11 @@ import 'package:uuid/uuid.dart';
 import '../constants/app_constants.dart';
 import '../database/app_database.dart';
 import '../database/database_provider.dart';
+import '../utils/formatters.dart';
 import '../utils/platform_info.dart';
 import '../../firebase_options.dart';
 import 'firestore_rest_client.dart';
+import 'native_alarm_service.dart';
 import 'notification_service.dart';
 
 /// Status sinkronisasi cloud real-time.
@@ -88,6 +90,7 @@ class CloudSyncService {
   static const String _colOrders = 'service_orders';
   static const String _colLogs = 'service_logs';
   static const String _colDeletedOrders = 'deleted_service_orders';
+  static const String _colCounters = 'service_counters';
 
   // Koleksi lama (stok barang & foto) yang hanya dibersihkan jika Admin menekan tombol bersih.
   static const List<String> _legacyCollections = [
@@ -101,6 +104,7 @@ class CloudSyncService {
   bool _firebaseReady = false;
   bool _started = false;
   bool _syncInFlight = false;
+  bool _finalizeInFlight = false;
   String _deviceId = '';
   int _lastNotifiedLogMs = 0;
   SyncRefreshCallback? _onDataChanged;
@@ -193,13 +197,8 @@ class CloudSyncService {
     }
     if (_started) return;
 
+    _deviceId = await _ensureDeviceId();
     final prefs = await SharedPreferences.getInstance();
-    var savedDevice = prefs.getString(_prefDeviceId);
-    if (savedDevice == null || savedDevice.isEmpty) {
-      savedDevice = const Uuid().v4();
-      await prefs.setString(_prefDeviceId, savedDevice);
-    }
-    _deviceId = savedDevice;
 
     final savedLast = prefs.getInt(_prefLastNotifiedLogMs);
     if (savedLast == null) {
@@ -442,6 +441,10 @@ class CloudSyncService {
         }
       }
 
+      // 4b. Finalisasi otomatis order berkode sementara (`LPTP-TMP-XXXX`) menjadi nomor urut!
+      final finalizedAny = await finalizeProvisionalOrders();
+      if (finalizedAny) anyRemoteChange = true;
+
       // 5. Dorong seluruh pengguna lokal & service_orders (pada startup/manual sync).
       if (pushAllLocal) {
         final localUsers = await _db.select(_db.users).get();
@@ -455,12 +458,15 @@ class CloudSyncService {
             await dao.deleteOrderByUuid(o.syncUuid);
             continue;
           }
+          // Jangan pernah mendorong kode sementara secara langsung (ditangani transaksi).
+          if (AppFormatters.isProvisionalServiceCode(o.serviceCode)) continue;
           await pushOrder(o);
         }
 
         final localLogs = await dao.getAllLogs();
         for (final l in localLogs) {
           if (_deletedUuidsCache.contains(l.serviceOrderUuid)) continue;
+          if (AppFormatters.isProvisionalServiceCode(l.serviceCode)) continue;
           await pushLog(l);
         }
       }
@@ -520,47 +526,313 @@ class CloudSyncService {
     }
   }
 
+  /// Memastikan `deviceId` lokal sudah dimuat sebelum mengirim transaksi Firestore.
+  Future<String> _ensureDeviceId() async {
+    if (_deviceId.isNotEmpty) return _deviceId;
+    final prefs = await SharedPreferences.getInstance();
+    var savedDevice = prefs.getString(_prefDeviceId);
+    if (savedDevice == null || savedDevice.isEmpty) {
+      savedDevice = const Uuid().v4();
+      await prefs.setString(_prefDeviceId, savedDevice);
+    }
+    _deviceId = savedDevice;
+    return _deviceId;
+  }
+
+  /// Menyusun payload Firestore `service_orders` dari nilai form (sebelum insert lokal).
+  static Map<String, dynamic> buildOrderPayloadFromFields({
+    required String syncUuid,
+    required String serviceCode,
+    required String customerName,
+    required String customerPhone,
+    required ServiceDeviceType deviceType,
+    required String brandModel,
+    required String serialNumber,
+    required String accessories,
+    required String physicalCondition,
+    required String complaint,
+    String diagnosis = '',
+    String repairAction = '',
+    required ServiceStatus status,
+    String cancelReason = '',
+    String cancelNote = '',
+    required int estimatedCost,
+    int finalCost = 0,
+    required int internalCost,
+    String paymentMethod = '',
+    required String technicianName,
+    required String receivedByName,
+    String pickedUpBy = '',
+    required String notes,
+    required DateTime receivedAt,
+    DateTime? checkStartedAt,
+    DateTime? checkAlarmAt,
+    DateTime? checkFollowupAt,
+    DateTime? workStartedAt,
+    DateTime? workDeadlineAt,
+    DateTime? completedAt,
+    DateTime? pickupDeadlineAt,
+    DateTime? pickedUpAt,
+    DateTime? cancelledAt,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    String deviceId = '',
+  }) {
+    return {
+      'syncUuid': syncUuid,
+      'serviceCode': serviceCode,
+      'customerName': customerName.trim(),
+      'customerPhone': customerPhone.trim(),
+      'deviceType': deviceType.code,
+      'brandModel': brandModel.trim(),
+      'serialNumber': serialNumber.trim(),
+      'accessories': accessories.trim(),
+      'physicalCondition': physicalCondition.trim(),
+      'complaint': complaint.trim(),
+      'diagnosis': diagnosis.trim(),
+      'repairAction': repairAction.trim(),
+      'status': status.code,
+      'cancelReason': cancelReason.trim(),
+      'cancelNote': cancelNote.trim(),
+      'estimatedCost': estimatedCost,
+      'finalCost': finalCost,
+      'internalCost': internalCost,
+      'paymentMethod': paymentMethod.trim(),
+      'technicianName': technicianName.trim(),
+      'receivedByName': receivedByName.trim(),
+      'pickedUpBy': pickedUpBy.trim(),
+      'notes': notes.trim(),
+      'receivedAtMs': receivedAt.millisecondsSinceEpoch,
+      'checkStartedAtMs': checkStartedAt?.millisecondsSinceEpoch,
+      'checkAlarmAtMs': checkAlarmAt?.millisecondsSinceEpoch,
+      'checkFollowupAtMs': checkFollowupAt?.millisecondsSinceEpoch,
+      'workStartedAtMs': workStartedAt?.millisecondsSinceEpoch,
+      'workDeadlineAtMs': workDeadlineAt?.millisecondsSinceEpoch,
+      'completedAtMs': completedAt?.millisecondsSinceEpoch,
+      'pickupDeadlineAtMs': pickupDeadlineAt?.millisecondsSinceEpoch,
+      'pickedUpAtMs': pickedUpAt?.millisecondsSinceEpoch,
+      'cancelledAtMs': cancelledAt?.millisecondsSinceEpoch,
+      'createdAtMs': createdAt.millisecondsSinceEpoch,
+      'updatedAtMs': updatedAt.millisecondsSinceEpoch,
+      'deviceId': deviceId,
+    };
+  }
+
+  Map<String, dynamic> _buildOrderPayload(ServiceOrder order) {
+    return buildOrderPayloadFromFields(
+      syncUuid: order.syncUuid,
+      serviceCode: order.serviceCode,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      deviceType: ServiceDeviceType.fromCode(order.deviceType),
+      brandModel: order.brandModel,
+      serialNumber: order.serialNumber,
+      accessories: order.accessories,
+      physicalCondition: order.physicalCondition,
+      complaint: order.complaint,
+      diagnosis: order.diagnosis,
+      repairAction: order.repairAction,
+      status: ServiceStatus.fromCode(order.status),
+      cancelReason: order.cancelReason,
+      cancelNote: order.cancelNote,
+      estimatedCost: order.estimatedCost,
+      finalCost: order.finalCost,
+      internalCost: order.internalCost,
+      paymentMethod: order.paymentMethod,
+      technicianName: order.technicianName,
+      receivedByName: order.receivedByName,
+      pickedUpBy: order.pickedUpBy,
+      notes: order.notes,
+      receivedAt: order.receivedAt,
+      checkStartedAt: order.checkStartedAt,
+      checkAlarmAt: order.checkAlarmAt,
+      checkFollowupAt: order.checkFollowupAt,
+      workStartedAt: order.workStartedAt,
+      workDeadlineAt: order.workDeadlineAt,
+      completedAt: order.completedAt,
+      pickupDeadlineAt: order.pickupDeadlineAt,
+      pickedUpAt: order.pickedUpAt,
+      cancelledAt: order.cancelledAt,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      deviceId: _deviceId,
+    );
+  }
+
+  /// Mengalokasikan nomor urut servis baru (`LPTP-001`, dll.) atau memfinalisasi
+  /// kode sementara (`LPTP-TMP-XXXX`) secara atomik via **Firestore Transaction**.
+  ///
+  /// Mengembalikan `null` bila offline / gagal terhubung / timeout agar aplikasi
+  /// langsung menyimpan kode sementara secara aman tanpa menghambat kasir.
+  Future<String?> allocateOrFinalizeOrderCode({
+    required String orderUuid,
+    required String prefix,
+    Map<String, dynamic>? fullOrderPayload,
+  }) async {
+    if (kIsWeb || PlatformInfo.isFlutterTest) return null;
+    if (!PlatformInfo.isAndroid && !PlatformInfo.isWindows) return null;
+
+    if (!_firebaseReady) {
+      await initializeFirebase();
+      if (!_firebaseReady) return null;
+    }
+
+    final deviceId = await _ensureDeviceId();
+    final normalizedPrefix = prefix.trim().toUpperCase();
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    try {
+      if (_useRestMode) {
+        final res = await _ensureRestClient().allocateServiceCodeTransaction(
+          orderUuid: orderUuid,
+          prefix: normalizedPrefix,
+          deviceId: deviceId,
+          nowMs: nowMs,
+          fullOrderPayload: fullOrderPayload,
+        );
+        return res.serviceCode;
+      }
+
+      // Android SDK: transaksi atomik Firestore (timeout 6 detik agar fallback offline cepat).
+      final orderRef = _firestore.collection(_colOrders).doc(orderUuid);
+      final counterRef =
+          _firestore.collection(_colCounters).doc(normalizedPrefix);
+
+      return await _firestore.runTransaction<String>((tx) async {
+        final orderSnap = await tx.get(orderRef);
+        if (orderSnap.exists) {
+          final remoteCode =
+              (orderSnap.data()?['serviceCode'] ?? '').toString().trim();
+          if (remoteCode.isNotEmpty &&
+              !AppFormatters.isProvisionalServiceCode(remoteCode)) {
+            return remoteCode;
+          }
+        } else if (fullOrderPayload == null) {
+          throw StateError(
+            'Dokumen service_orders/$orderUuid belum ada dan payload penuh kosong.',
+          );
+        }
+
+        final counterSnap = await tx.get(counterRef);
+        final last = counterSnap.exists
+            ? _asInt(counterSnap.data()?['lastNumber'])
+            : 0;
+        final next = last + 1;
+        final finalCode =
+            AppFormatters.formatSequentialServiceCode(normalizedPrefix, next);
+
+        tx.set(counterRef, {
+          'prefix': normalizedPrefix,
+          'lastNumber': next,
+          'updatedAtMs': nowMs,
+          'deviceId': deviceId,
+        });
+
+        if (orderSnap.exists) {
+          tx.update(orderRef, {
+            'serviceCode': finalCode,
+            'updatedAtMs': nowMs,
+            'deviceId': deviceId,
+          });
+        } else {
+          final createPayload = Map<String, dynamic>.from(fullOrderPayload!)
+            ..['syncUuid'] = orderUuid
+            ..['serviceCode'] = finalCode
+            ..['updatedAtMs'] = nowMs
+            ..['deviceId'] = deviceId;
+          tx.set(orderRef, createPayload);
+        }
+
+        return finalCode;
+      }).timeout(const Duration(seconds: 6));
+    } catch (e) {
+      debugPrint('allocateOrFinalizeOrderCode fallback ke TMP: $e');
+      return null;
+    }
+  }
+
+  /// Memfinalisasi seluruh order lokal yang masih berkode sementara (`JENIS-TMP-XXXX`)
+  /// ke nomor urut permanen Firestore saat perangkat kembali online.
+  Future<bool> finalizeProvisionalOrders() async {
+    if (_finalizeInFlight || kIsWeb || PlatformInfo.isFlutterTest) return false;
+    final dao = _ref.read(serviceDaoProvider);
+    final pending = await dao.getProvisionalOrders();
+    if (pending.isEmpty) return false;
+
+    if (!_firebaseReady) {
+      await initializeFirebase();
+      if (!_firebaseReady) return false;
+    }
+
+    _finalizeInFlight = true;
+    var anyFinalized = false;
+    try {
+      for (final order in pending) {
+        if (_deletedUuidsCache.contains(order.syncUuid)) {
+          await dao.deleteOrderByUuid(order.syncUuid);
+          continue;
+        }
+
+        // Gunakan prefix dari kode sementara (bukan deviceType hasil edit)
+        // agar perubahan jenis perangkat tidak mengubah prefix kode (Aturan #7).
+        final prefix = AppFormatters.extractServiceCodePrefix(order.serviceCode) ??
+            ServiceDeviceType.fromCode(order.deviceType).codePrefix;
+
+        final finalCode = await allocateOrFinalizeOrderCode(
+          orderUuid: order.syncUuid,
+          prefix: prefix,
+          fullOrderPayload: _buildOrderPayload(order),
+        );
+
+        // Jika masih offline / gagal, hentikan iterasi sampai percobaan sinkron berikutnya.
+        if (finalCode == null ||
+            finalCode.isEmpty ||
+            AppFormatters.isProvisionalServiceCode(finalCode)) {
+          break;
+        }
+
+        final result = await dao.finalizeOrderCode(
+          syncUuid: order.syncUuid,
+          newServiceCode: finalCode,
+          addSystemLog: true,
+        );
+        if (result == null) continue;
+
+        anyFinalized = true;
+
+        // Perbarui tautan alarm lanjutan (Android/SharedPreferences) bila ada.
+        await NativeAlarmService.instance.updateServiceCodeLink(
+          orderUuid: order.syncUuid,
+          oldServiceCode: result.oldServiceCode,
+          newServiceCode: finalCode,
+        );
+
+        // Dorong order final (memuat kemungkinan edit offline) & semua log yang sudah di-update.
+        await pushOrder(result.order);
+        for (final log in result.updatedLogs) {
+          await pushLog(log);
+        }
+      }
+
+      if (anyFinalized) {
+        await _resyncAlarms();
+        _notifyChangedSafe();
+      }
+      return anyFinalized;
+    } finally {
+      _finalizeInFlight = false;
+    }
+  }
+
   /// Unggah satu data servis ke koleksi `service_orders`.
   Future<void> pushOrder(ServiceOrder order) async {
     if (!_firebaseReady) return;
-    final payload = {
-      'syncUuid': order.syncUuid,
-      'serviceCode': order.serviceCode,
-      'customerName': order.customerName,
-      'customerPhone': order.customerPhone,
-      'deviceType': order.deviceType,
-      'brandModel': order.brandModel,
-      'serialNumber': order.serialNumber,
-      'accessories': order.accessories,
-      'physicalCondition': order.physicalCondition,
-      'complaint': order.complaint,
-      'diagnosis': order.diagnosis,
-      'repairAction': order.repairAction,
-      'status': order.status,
-      'cancelReason': order.cancelReason,
-      'cancelNote': order.cancelNote,
-      'estimatedCost': order.estimatedCost,
-      'finalCost': order.finalCost,
-      'internalCost': order.internalCost,
-      'paymentMethod': order.paymentMethod,
-      'technicianName': order.technicianName,
-      'receivedByName': order.receivedByName,
-      'pickedUpBy': order.pickedUpBy,
-      'notes': order.notes,
-      'receivedAtMs': order.receivedAt.millisecondsSinceEpoch,
-      'checkStartedAtMs': order.checkStartedAt?.millisecondsSinceEpoch,
-      'checkAlarmAtMs': order.checkAlarmAt?.millisecondsSinceEpoch,
-      'checkFollowupAtMs': order.checkFollowupAt?.millisecondsSinceEpoch,
-      'workStartedAtMs': order.workStartedAt?.millisecondsSinceEpoch,
-      'workDeadlineAtMs': order.workDeadlineAt?.millisecondsSinceEpoch,
-      'completedAtMs': order.completedAt?.millisecondsSinceEpoch,
-      'pickupDeadlineAtMs': order.pickupDeadlineAt?.millisecondsSinceEpoch,
-      'pickedUpAtMs': order.pickedUpAt?.millisecondsSinceEpoch,
-      'cancelledAtMs': order.cancelledAt?.millisecondsSinceEpoch,
-      'createdAtMs': order.createdAt.millisecondsSinceEpoch,
-      'updatedAtMs': order.updatedAt.millisecondsSinceEpoch,
-      'deviceId': _deviceId,
-    };
+    // Jangan menimpa kode final cloud dengan kode sementara offline!
+    if (AppFormatters.isProvisionalServiceCode(order.serviceCode)) {
+      unawaited(finalizeProvisionalOrders());
+      return;
+    }
+    final payload = _buildOrderPayload(order);
     try {
       if (_useRestMode) {
         await _ensureRestClient()
@@ -579,6 +851,8 @@ class CloudSyncService {
   /// Unggah satu log perubahan status ke `service_logs`.
   Future<void> pushLog(ServiceLog log) async {
     if (!_firebaseReady) return;
+    // Tunggu sampai kode sementara diganti nomor urut agar log cloud selalu final.
+    if (AppFormatters.isProvisionalServiceCode(log.serviceCode)) return;
     final payload = {
       'syncUuid': log.syncUuid,
       'serviceOrderUuid': log.serviceOrderUuid,

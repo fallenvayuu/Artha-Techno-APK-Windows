@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/platform_info.dart';
@@ -605,7 +606,38 @@ class _ServiceDetailBody extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(order.serviceCode),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                order.serviceCode,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (AppFormatters.isProvisionalServiceCode(order.serviceCode)) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: const Color(0xFFD97706).withValues(alpha: 0.5),
+                  ),
+                ),
+                child: const Text(
+                  'Sementara',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Cetak Nota / PDF 80 mm',
@@ -644,6 +676,58 @@ class _ServiceDetailBody extends ConsumerWidget {
               120,
             ),
         children: [
+          if (AppFormatters.isProvisionalServiceCode(order.serviceCode)) ...[
+            Card(
+              color: const Color(0xFFD97706).withValues(alpha: 0.10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      color: Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Kode sementara (disimpan saat offline). '
+                        'Nomor urut otomatis diambil saat terhubung ke internet.',
+                        style: TextStyle(
+                          fontSize: 12.3,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(cloudSyncServiceProvider)
+                            .finalizeProvisionalOrders();
+                        if (context.mounted) {
+                          showAppSnackBar(
+                            context,
+                            ok
+                                ? 'Nomor urut servis berhasil diperbarui dari cloud!'
+                                : 'Masih offline atau gagal terhubung ke Firestore.',
+                            isError: !ok,
+                          );
+                        }
+                      },
+                      child: const Text('Sinkron'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           // Header status & pipeline
           Card(
             child: Padding(

@@ -1,6 +1,22 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
+
+import '../utils/formatters.dart';
+
+/// Hasil alokasi nomor urut servis melalui transaksi atomik Firestore.
+class AllocateServiceCodeResult {
+  const AllocateServiceCodeResult({
+    required this.serviceCode,
+    required this.reusedExisting,
+    this.sequenceNumber,
+  });
+
+  final String serviceCode;
+  final bool reusedExisting;
+  final int? sequenceNumber;
+}
 
 /// Representasi dokumen hasil pembacaan dari **Cloud Firestore REST API v1**.
 class FirestoreRestDoc {
@@ -32,9 +48,18 @@ class FirestoreRestClient {
   final http.Client _client;
 
   static const Duration _timeout = Duration(seconds: 12);
+  static final Random _random = Random();
 
-  String get _baseDocumentsUrl =>
-      'https://firestore.googleapis.com/v1/projects/$projectId/databases/(default)/documents';
+  String get _resourceRoot => 'projects/$projectId/databases/(default)/documents';
+
+  String get _baseDocumentsUrl => 'https://firestore.googleapis.com/v1/$_resourceRoot';
+
+  Uri _rpcUri(String method) {
+    final keyQuery = apiKey.trim().isNotEmpty
+        ? '?key=${Uri.encodeQueryComponent(apiKey)}'
+        : '';
+    return Uri.parse('$_baseDocumentsUrl:$method$keyQuery');
+  }
 
   Uri _docUri(
     String collection,
@@ -228,6 +253,245 @@ class FirestoreRestClient {
       deleted++;
     }
     return deleted;
+  }
+
+  /// Mengalokasikan nomor urut `PREFIX-NNN` secara atomik via **Firestore REST API v1**
+  /// (`:batchGet` + `:commit` dengan `currentDocument` precondition `exists: false` /
+  /// `updateTime`) dan retry otomatis pada konflik `ALREADY_EXISTS` / `FAILED_PRECONDITION` / `ABORTED`.
+  ///
+  /// Catatan penting (teruji langsung di `aplikasi-artha-techno`):
+  /// Endpoint `:beginTransaction` mode `readWrite` menolak request tanpa OAuth2/Auth token
+  /// dengan `HTTP 403 PERMISSION_DENIED`. Pola `:batchGet` + `:commit` ber-precondition ini
+  /// memberikan jaminan atomik *optimistic concurrency* yang setara tanpa butuh token OAuth2.
+  ///
+  /// Idempoten per [orderUuid]: bila dokumen `service_orders/{orderUuid}` sudah memiliki
+  /// kode final (bukan kode sementara `TMP`), kode tersebut dipakai ulang tanpa menaikkan
+  /// counter `service_counters/{prefix}`.
+  Future<AllocateServiceCodeResult> allocateServiceCodeTransaction({
+    required String orderUuid,
+    required String prefix,
+    required String deviceId,
+    required int nowMs,
+    Map<String, dynamic>? fullOrderPayload,
+    int maxRetries = 6,
+    Duration requestTimeout = const Duration(seconds: 6),
+    Duration Function(int attempt)? backoffDelay,
+  }) async {
+    final normalizedPrefix = prefix.trim().toUpperCase();
+    final orderDocName = '$_resourceRoot/service_orders/$orderUuid';
+    final counterDocName = '$_resourceRoot/service_counters/$normalizedPrefix';
+
+    Object? lastError;
+
+    for (var attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        // 1. Baca order & counter sekaligus dalam 1 round-trip (:batchGet).
+        final batchResp = await _client
+            .post(
+              _rpcUri('batchGet'),
+              headers: const {'Content-Type': 'application/json; charset=utf-8'},
+              body: jsonEncode({
+                'documents': [orderDocName, counterDocName],
+              }),
+            )
+            .timeout(requestTimeout);
+
+        if (batchResp.statusCode < 200 || batchResp.statusCode >= 300) {
+          if (_isTransactionConflict(batchResp) && attempt + 1 < maxRetries) {
+            await _delayBeforeRetry(attempt, backoffDelay);
+            continue;
+          }
+          throw StateError(
+            'Firestore REST batchGet gagal (HTTP ${batchResp.statusCode}): ${batchResp.body}',
+          );
+        }
+
+        Map<String, dynamic>? orderFound;
+        Map<String, dynamic>? counterFound;
+
+        final batchDecoded = jsonDecode(batchResp.body);
+        if (batchDecoded is List) {
+          for (final item in batchDecoded) {
+            if (item is! Map) continue;
+            final found = item['found'];
+            if (found is! Map) continue;
+            final foundMap = Map<String, dynamic>.from(found);
+            final name = (foundMap['name'] ?? '').toString();
+            if (name.endsWith('/service_orders/$orderUuid')) {
+              orderFound = foundMap;
+            } else if (name.endsWith('/service_counters/$normalizedPrefix')) {
+              counterFound = foundMap;
+            }
+          }
+        }
+
+        // 2. Jika order sudah punya kode final di Firestore, jangan alokasikan nomor baru!
+        if (orderFound != null) {
+          final rawFields = orderFound['fields'] is Map
+              ? Map<String, dynamic>.from(orderFound['fields'] as Map)
+              : const <String, dynamic>{};
+          final existingData = decodeFields(rawFields);
+          final remoteCode = (existingData['serviceCode'] ?? '').toString().trim();
+          if (remoteCode.isNotEmpty &&
+              !AppFormatters.isProvisionalServiceCode(remoteCode)) {
+            return AllocateServiceCodeResult(
+              serviceCode: remoteCode,
+              reusedExisting: true,
+            );
+          }
+        } else if (fullOrderPayload == null) {
+          throw StateError(
+            'Dokumen service_orders/$orderUuid tidak ditemukan dan payload penuh kosong.',
+          );
+        }
+
+        // 3. Hitung nomor urut berikutnya (monotonic: tidak pernah mundur/dipakai ulang).
+        var lastNumber = 0;
+        String? counterUpdateTime;
+        if (counterFound != null) {
+          counterUpdateTime = counterFound['updateTime']?.toString();
+          final rawCounterFields = counterFound['fields'] is Map
+              ? Map<String, dynamic>.from(counterFound['fields'] as Map)
+              : const <String, dynamic>{};
+          final counterData = decodeFields(rawCounterFields);
+          final rawLast = counterData['lastNumber'];
+          if (rawLast is int) {
+            lastNumber = rawLast;
+          } else if (rawLast is num) {
+            lastNumber = rawLast.toInt();
+          } else if (rawLast != null) {
+            lastNumber = int.tryParse(rawLast.toString()) ?? 0;
+          }
+        }
+
+        final nextNumber = lastNumber + 1;
+        final finalCode =
+            AppFormatters.formatSequentialServiceCode(normalizedPrefix, nextNumber);
+
+        // 4. Bangun writes atomik dengan precondition optimistic concurrency:
+        //    gagal seluruhnya (atomic) bila counter atau order berubah di antara baca & tulis.
+        final counterPayload = <String, dynamic>{
+          'prefix': normalizedPrefix,
+          'lastNumber': nextNumber,
+          'updatedAtMs': nowMs,
+          'deviceId': deviceId,
+        };
+
+        final counterWrite = <String, dynamic>{
+          'update': {
+            'name': counterDocName,
+            'fields': encodeFields(counterPayload),
+          },
+          'currentDocument': counterFound == null
+              ? {'exists': false}
+              : (counterUpdateTime != null && counterUpdateTime.isNotEmpty
+                  ? {'updateTime': counterUpdateTime}
+                  : {'exists': true}),
+        };
+
+        final Map<String, dynamic> orderWrite;
+        if (orderFound != null) {
+          final orderUpdateTime = orderFound['updateTime']?.toString();
+          final orderUpdatePayload = <String, dynamic>{
+            'serviceCode': finalCode,
+            'updatedAtMs': nowMs,
+            'deviceId': deviceId,
+          };
+          orderWrite = <String, dynamic>{
+            'update': {
+              'name': orderDocName,
+              'fields': encodeFields(orderUpdatePayload),
+            },
+            'updateMask': {
+              'fieldPaths': orderUpdatePayload.keys.toList(),
+            },
+            'currentDocument':
+                (orderUpdateTime != null && orderUpdateTime.isNotEmpty)
+                    ? {'updateTime': orderUpdateTime}
+                    : {'exists': true},
+          };
+        } else {
+          final orderCreatePayload = Map<String, dynamic>.from(fullOrderPayload!)
+            ..['syncUuid'] = orderUuid
+            ..['serviceCode'] = finalCode
+            ..['updatedAtMs'] = nowMs
+            ..['deviceId'] = deviceId;
+          orderWrite = <String, dynamic>{
+            'update': {
+              'name': orderDocName,
+              'fields': encodeFields(orderCreatePayload),
+            },
+            'currentDocument': {'exists': false},
+          };
+        }
+
+        // 5. Commit atomik (semua sukses atau semua batal).
+        final commitResp = await _client
+            .post(
+              _rpcUri('commit'),
+              headers: const {'Content-Type': 'application/json; charset=utf-8'},
+              body: jsonEncode({
+                'writes': [counterWrite, orderWrite],
+              }),
+            )
+            .timeout(requestTimeout);
+
+        if (commitResp.statusCode >= 200 && commitResp.statusCode < 300) {
+          return AllocateServiceCodeResult(
+            serviceCode: finalCode,
+            reusedExisting: false,
+            sequenceNumber: nextNumber,
+          );
+        }
+
+        lastError = StateError(
+          'Firestore REST commit gagal (HTTP ${commitResp.statusCode}): ${commitResp.body}',
+        );
+        if (_isTransactionConflict(commitResp) && attempt + 1 < maxRetries) {
+          await _delayBeforeRetry(attempt, backoffDelay);
+          continue;
+        }
+        throw lastError;
+      } catch (e) {
+        lastError = e;
+        rethrow;
+      }
+    }
+
+    throw StateError(
+      'Alokasi kode servis gagal setelah $maxRetries percobaan: $lastError',
+    );
+  }
+
+  bool _isTransactionConflict(http.Response resp) {
+    if (resp.statusCode == 409 || resp.statusCode == 412) return true;
+    try {
+      final decoded = jsonDecode(resp.body);
+      if (decoded is Map && decoded['error'] is Map) {
+        final err = decoded['error'] as Map;
+        final status = (err['status'] ?? '').toString().toUpperCase();
+        if (status == 'ABORTED' ||
+            status == 'FAILED_PRECONDITION' ||
+            status == 'ALREADY_EXISTS') {
+          return true;
+        }
+        final code = err['code'];
+        if (code == 10 || code == 6 || code == 409 || code == 412) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<void> _delayBeforeRetry(
+    int attempt,
+    Duration Function(int attempt)? backoffDelay,
+  ) async {
+    final delay = backoffDelay != null
+        ? backoffDelay(attempt)
+        : Duration(milliseconds: 120 * (1 << attempt) + _random.nextInt(120));
+    await Future<void>.delayed(delay);
   }
 
   /// Mengubah `Map<String, dynamic>` Dart ke format `fields` Firestore REST v1.

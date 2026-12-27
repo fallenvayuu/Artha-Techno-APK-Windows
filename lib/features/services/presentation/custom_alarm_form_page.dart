@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/services/native_alarm_service.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../providers/services_provider.dart';
@@ -35,6 +36,7 @@ class _CustomAlarmFormPageState extends ConsumerState<CustomAlarmFormPage> {
   late String _toneTitle;
   late bool _vibrate;
   late String _serviceCode;
+  late String _serviceOrderUuid;
   bool _saving = false;
 
   static const _dayLabels = <int, String>{
@@ -67,6 +69,7 @@ class _CustomAlarmFormPageState extends ConsumerState<CustomAlarmFormPage> {
     _toneTitle = e?.toneTitle ?? '';
     _vibrate = e?.vibrate ?? true;
     _serviceCode = e?.serviceCode ?? '';
+    _serviceOrderUuid = e?.serviceOrderUuid ?? '';
   }
 
   @override
@@ -147,6 +150,7 @@ class _CustomAlarmFormPageState extends ConsumerState<CustomAlarmFormPage> {
       vibrate: _vibrate,
       enabled: true,
       serviceCode: _serviceCode,
+      serviceOrderUuid: _serviceOrderUuid,
     );
 
     if (alarm.repeatDays.isEmpty && !alarm.dateTime.isAfter(DateTime.now())) {
@@ -278,14 +282,23 @@ class _CustomAlarmFormPageState extends ConsumerState<CustomAlarmFormPage> {
                     ordersAsync.maybeWhen(
                       data: (orders) {
                         if (orders.isEmpty) return const SizedBox.shrink();
-                        final codes = orders.map((e) => e.serviceCode).toSet();
-                        final currentVal =
-                            codes.contains(_serviceCode) ? _serviceCode : '';
+                        final byUuid = {for (final o in orders) o.syncUuid: o};
+                        var currentUuid = byUuid.containsKey(_serviceOrderUuid)
+                            ? _serviceOrderUuid
+                            : '';
+                        if (currentUuid.isEmpty && _serviceCode.isNotEmpty) {
+                          for (final o in orders) {
+                            if (o.serviceCode == _serviceCode) {
+                              currentUuid = o.syncUuid;
+                              break;
+                            }
+                          }
+                        }
                         return Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: DropdownButtonFormField<String>(
-                            key: ValueKey('srv_$currentVal'),
-                            initialValue: currentVal,
+                            key: ValueKey('srv_$currentUuid'),
+                            initialValue: currentUuid,
                             decoration: const InputDecoration(
                               labelText: 'Kaitkan Unit Servis (opsional)',
                               prefixIcon: Icon(Icons.build_circle_outlined),
@@ -297,16 +310,22 @@ class _CustomAlarmFormPageState extends ConsumerState<CustomAlarmFormPage> {
                               ),
                               ...orders.take(30).map(
                                     (o) => DropdownMenuItem(
-                                      value: o.serviceCode,
+                                      value: o.syncUuid,
                                       child: Text(
-                                        '${o.serviceCode} • ${o.customerName}',
+                                        '${AppFormatters.formatServiceCodeDisplay(o.serviceCode)} • ${o.customerName}',
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ),
                             ],
-                            onChanged: (v) =>
-                                setState(() => _serviceCode = v ?? ''),
+                            onChanged: (v) {
+                              final selectedUuid = v ?? '';
+                              final selectedOrder = byUuid[selectedUuid];
+                              setState(() {
+                                _serviceOrderUuid = selectedUuid;
+                                _serviceCode = selectedOrder?.serviceCode ?? '';
+                              });
+                            },
                           ),
                         );
                       },

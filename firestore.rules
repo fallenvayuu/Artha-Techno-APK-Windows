@@ -116,7 +116,28 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Tolak semua koleksi/path di luar 4 koleksi aktif di atas
+    // 5. Counter nomor urut servis per jenis (monotonik: mulai 1, hanya boleh +1, anti hapus)
+    match /service_counters/{prefix} {
+      allow read: if true;
+      allow create: if prefix in ['LPTP', 'KOMP', 'PRNT', 'LAIN']
+        && request.resource.data.size() <= 5
+        && request.resource.data.prefix == prefix
+        && request.resource.data.lastNumber is int
+        && request.resource.data.lastNumber == 1
+        && isOptInt(request.resource.data, 'updatedAtMs')
+        && isOptStr(request.resource.data, 'deviceId');
+      allow update: if prefix in ['LPTP', 'KOMP', 'PRNT', 'LAIN']
+        && request.resource.data.size() <= 5
+        && request.resource.data.prefix == prefix
+        && request.resource.data.lastNumber is int
+        && resource.data.lastNumber is int
+        && request.resource.data.lastNumber == resource.data.lastNumber + 1
+        && isOptInt(request.resource.data, 'updatedAtMs')
+        && isOptStr(request.resource.data, 'deviceId');
+      allow delete: if false;
+    }
+
+    // Tolak semua koleksi/path di luar 5 koleksi aktif di atas
     match /{document=**} {
       allow read, write: if false;
     }

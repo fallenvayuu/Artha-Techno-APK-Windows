@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/validators.dart';
@@ -201,6 +203,51 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
           Navigator.of(context).pop(result.order.id);
         }
       } else {
+        final now = DateTime.now();
+        final syncUuid = const Uuid().v4();
+        final estimatedCost = AppFormatters.parseInt(_estimatedCostCtrl.text);
+        final internalCost = AppFormatters.parseInt(_internalCostCtrl.text);
+        final initialStatus = _startCheckingImmediately
+            ? ServiceStatus.prosesCek
+            : ServiceStatus.diterima;
+        final initialPayload = CloudSyncService.buildOrderPayloadFromFields(
+          syncUuid: syncUuid,
+          serviceCode: AppFormatters.generateProvisionalServiceCode(
+            _deviceType.codePrefix,
+            syncUuid,
+          ),
+          customerName: _customerNameCtrl.text,
+          customerPhone: _customerPhoneCtrl.text,
+          deviceType: _deviceType,
+          brandModel: _brandModelCtrl.text,
+          serialNumber: _serialCtrl.text,
+          accessories: _accessoriesCtrl.text,
+          physicalCondition: _physicalCtrl.text,
+          complaint: _complaintCtrl.text,
+          status: initialStatus,
+          estimatedCost: estimatedCost,
+          internalCost: internalCost,
+          technicianName: _technicianCtrl.text,
+          receivedByName: actor.name,
+          notes: _notesCtrl.text,
+          receivedAt: _receivedAt,
+          checkStartedAt: _startCheckingImmediately ? _receivedAt : null,
+          checkAlarmAt: _checkAlarmAt,
+          checkFollowupAt: _checkFollowupAt,
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        // Coba alokasi nomor urut atomik dari Firestore transaction (timeout cepat).
+        // Bila offline / timeout, fallback ke kode sementara (contoh: LPTP-TMP-9D7D).
+        final allocatedCode = await ref
+            .read(cloudSyncServiceProvider)
+            .allocateOrFinalizeOrderCode(
+              orderUuid: syncUuid,
+              prefix: _deviceType.codePrefix,
+              fullOrderPayload: initialPayload,
+            );
+
         final result = await dao.createServiceOrder(
           customerName: _customerNameCtrl.text,
           customerPhone: _customerPhoneCtrl.text,
@@ -210,8 +257,8 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
           accessories: _accessoriesCtrl.text,
           physicalCondition: _physicalCtrl.text,
           complaint: _complaintCtrl.text,
-          estimatedCost: AppFormatters.parseInt(_estimatedCostCtrl.text),
-          internalCost: AppFormatters.parseInt(_internalCostCtrl.text),
+          estimatedCost: estimatedCost,
+          internalCost: internalCost,
           technicianName: _technicianCtrl.text,
           notes: _notesCtrl.text,
           receivedAt: _receivedAt,
@@ -219,7 +266,12 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
           checkFollowupAt: _checkFollowupAt,
           startCheckingImmediately: _startCheckingImmediately,
           actor: actor,
+          syncUuid: syncUuid,
+          explicitServiceCode: allocatedCode,
         );
+
+        final isProvisional =
+            AppFormatters.isProvisionalServiceCode(result.order.serviceCode);
 
         await ServiceSyncHelper.afterOrderMutated(
           ref: ref,
@@ -228,14 +280,19 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
           eventTitle: 'Servis Baru Diterima!',
           actor: actor,
           extraNote: 'Keluhan: ${result.order.complaint}',
+          // Bila sudah dapat nomor urut, dokumen order sudah ter-commit di transaksi Firestore!
+          // Bila masih kode sementara, jangan timpa cloud sampai online & transaksi berhasil.
+          pushOrderToCloud: false,
         );
 
         if (mounted) {
           showAppSnackBar(
             context,
-            PlatformInfo.isWindows
-                ? 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke cloud!'
-                : 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke ke-2 HP!',
+            isProvisional
+                ? 'Mode offline: disimpan dengan kode sementara ${result.order.serviceCode}. Nomor urut akan diambil otomatis saat online.'
+                : (PlatformInfo.isWindows
+                    ? 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke cloud!'
+                    : 'Servis ${result.order.serviceCode} tersimpan & disinkronkan ke ke-2 HP!'),
           );
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -282,6 +339,47 @@ class _ServiceFormPageState extends ConsumerState<ServiceFormPage> {
                 100,
               ),
           children: [
+            if (_isEdit) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.confirmation_number_outlined,
+                        color: cs.primary, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kode Servis: ${AppFormatters.formatServiceCodeDisplay(widget.existing!.serviceCode)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          Text(
+                            'Kode servis tidak berubah walau jenis perangkat diedit.',
+                            style: TextStyle(
+                              fontSize: 11.8,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             // Data Customer
             const _SectionTitle(label: 'Data Customer'),
             Card(

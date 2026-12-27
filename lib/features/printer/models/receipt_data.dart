@@ -1,5 +1,6 @@
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/formatters.dart';
 import 'printer_models.dart';
 
 /// Satu baris item pada bukti nota / struk kasir.
@@ -107,8 +108,11 @@ class ReceiptData {
     final actionText = order.repairAction.trim().isNotEmpty
         ? order.repairAction.trim()
         : order.complaint.trim();
+    final isProvisional =
+        AppFormatters.isProvisionalServiceCode(order.serviceCode);
     final itemTitle =
-        'Servis ${order.deviceType} ${order.brandModel} (${status.label})';
+        'Servis ${order.deviceType} ${order.brandModel} (${status.label})'
+        '${isProvisional ? ' [Kode Sementara]' : ''}';
 
     final items = <ReceiptItem>[
       ReceiptItem(

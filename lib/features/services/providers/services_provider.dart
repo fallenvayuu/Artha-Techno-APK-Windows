@@ -11,6 +11,7 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/services/background_monitor_service.dart';
 import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -130,6 +131,7 @@ class ServiceSyncHelper {
     required String eventTitle,
     required User actor,
     String? extraNote,
+    bool pushOrderToCloud = true,
   }) async {
     final dao = ref.read(serviceDaoProvider);
     final active = await dao.getActiveOrders();
@@ -148,11 +150,15 @@ class ServiceSyncHelper {
       ),
     );
 
-    // Kirim real-time ke Firebase Firestore agar langsung muncul di HP ke-2!
+    // Kirim real-time ke Firebase Firestore agar langsung muncul di HP & PC lain!
     final sync = ref.read(cloudSyncServiceProvider);
-    unawaited(
-      sync.pushOrder(order).then((_) => sync.pushLog(log)),
-    );
+    if (pushOrderToCloud) {
+      unawaited(
+        sync.pushOrder(order).then((_) => sync.pushLog(log)),
+      );
+    } else if (!AppFormatters.isProvisionalServiceCode(order.serviceCode)) {
+      unawaited(sync.pushLog(log));
+    }
   }
 
   static Future<void> deleteOrder({
