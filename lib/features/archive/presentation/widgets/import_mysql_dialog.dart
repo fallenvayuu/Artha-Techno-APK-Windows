@@ -1,6 +1,5 @@
-import 'dart:isolate';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +11,12 @@ import '../../../settings/services/backup_service.dart';
 import '../../models/archive_models.dart';
 import '../../providers/archive_provider.dart';
 import '../../services/mysql_dump_parser.dart';
+
+/// Top-level helper agar `compute()` tidak pernah menangkap `this` / `BuildContext`
+/// (mencegah error `object is unsendable` saat dikirim ke isolate).
+Future<MysqlImportPreview> parseMysqlDumpInBackground(String path) {
+  return MysqlDumpParser.parseFile(path);
+}
 
 /// Membuka alur **Import Database MySQL (.SQL)** khusus Admin di Windows:
 /// Pilih file `.SQL` → Pratinjau jumlah data → Konfirmasi → Auto-backup + Import atomik → Laporan hasil.
@@ -77,8 +82,8 @@ class _ImportMysqlDialogState extends ConsumerState<_ImportMysqlDialog> {
         throw const FormatException('Lokasi file tidak terbaca.');
       }
 
-      // Jalankan parsing di isolate terpisah agar UI Windows tetap responsif.
-      final preview = await Isolate.run(() => MysqlDumpParser.parseFile(path));
+      // Jalankan parsing di isolate terpisah via top-level function agar tidak menangkap `this`.
+      final preview = await compute(parseMysqlDumpInBackground, path);
       if (!mounted) return;
       setState(() {
         _preview = preview;

@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:cv_artha_techno_stok/core/database/app_database.dart';
 import 'package:cv_artha_techno_stok/core/database/daos/archive_dao.dart';
 import 'package:cv_artha_techno_stok/features/archive/models/archive_models.dart';
+import 'package:cv_artha_techno_stok/features/archive/presentation/widgets/import_mysql_dialog.dart';
 import 'package:cv_artha_techno_stok/features/archive/services/mysql_dump_parser.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,7 +66,7 @@ void main() {
         return;
       }
 
-      final preview = await MysqlDumpParser.parseFile(samplePath);
+      final preview = await compute(parseMysqlDumpInBackground, samplePath);
       expect(preview.services.length, 88);
       expect(preview.customers.length, 107);
       expect(preview.items.length, 35);
