@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/liquid_glass_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/glass/glass.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/archive_models.dart';
 import '../providers/archive_provider.dart';
 import 'widgets/import_mysql_dialog.dart';
 
-/// Menu **Arsip Lama** (khusus Windows): menampilkan data impor MySQL (`komputer`)
-/// secara lokal, terpisah penuh dari `service_orders`, Firestore, dan alarm.
+/// Menu **Arsip Lama** (khusus Windows, Liquid Glass Biru Laut):
+/// - Impor .SQL di kanan atas (hanya Admin).
+/// - `GlassDataTable` baris 52 px dengan header menempel blur & pemuatan bertahap saat digulir.
+/// - Terpisah penuh dari `service_orders`, Firestore, dan alarm.
 class LegacyArchivePage extends ConsumerStatefulWidget {
   const LegacyArchivePage({super.key});
 
@@ -19,7 +22,10 @@ class LegacyArchivePage extends ConsumerStatefulWidget {
 }
 
 class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
+  static const int _pageSize = 30;
+
   final _searchCtrl = TextEditingController();
+  int _visibleLimit = _pageSize;
 
   @override
   void dispose() {
@@ -28,7 +34,7 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
   }
 
   void _openDetail(ArchiveService service) {
-    showDialog<void>(
+    GlassTransitions.showScaleDialog<void>(
       context: context,
       builder: (_) => _ArchiveDetailDialog(service: service),
     );
@@ -40,20 +46,20 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
     final query = ref.watch(archiveSearchQueryProvider).trim().toLowerCase();
     final filter = ref.watch(archiveStatusFilterProvider);
     final isAdmin = ref.watch(isAdminProvider);
-    final cs = Theme.of(context).colorScheme;
+    final glass = LiquidGlassTheme.of(context);
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Arsip Lama (MySQL)'),
+        title: Text('Arsip Lama (MySQL)', style: glass.titleStyle()),
         actions: [
           if (isAdmin)
             Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              padding: const EdgeInsets.only(right: 24),
+              child: GlassButton(
+                label: 'Import .SQL',
+                icon: Icons.upload_file_rounded,
                 onPressed: () => showImportMysqlDialog(context, ref),
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: const Text('Import .SQL'),
               ),
             ),
         ],
@@ -62,26 +68,27 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
         children: [
           // Banner isolasi lokal
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-            child: Container(
-              width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+            child: GlassCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: cs.primaryContainer.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.2),
-                ),
-              ),
+              radius: 14,
+              showShadow: false,
               child: Row(
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 18, color: cs.primary),
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 18,
+                    color: glass.sheenEnd,
+                  ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Arsip lokal khusus Windows — tidak disinkronkan ke Firestore/HP, '
                       'tidak memicu alarm, dan kode lama (SRV-...) tetap dipertahankan.',
-                      style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w600),
+                      style: glass.captionStyle(
+                        color: glass.textPrimary,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -89,33 +96,28 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
             ),
           ),
 
-          // Pencarian
+          // Pencarian kaca
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+            child: GlassInput.search(
               controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Cari kode servis, nama pelanggan, HP, merek, atau tipe...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          ref.read(archiveSearchQueryProvider.notifier).state = '';
-                        },
-                      ),
-              ),
+              hintText:
+                  'Cari kode servis, nama pelanggan, HP, merek, atau tipe...',
               onChanged: (v) {
+                setState(() => _visibleLimit = _pageSize);
                 ref.read(archiveSearchQueryProvider.notifier).state = v;
+              },
+              onClear: () {
+                _searchCtrl.clear();
+                setState(() => _visibleLimit = _pageSize);
+                ref.read(archiveSearchQueryProvider.notifier).state = '';
               },
             ),
           ),
 
           // Filter status
           SizedBox(
-            height: 44,
+            height: 40,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               scrollDirection: Axis.horizontal,
@@ -123,10 +125,11 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, idx) {
                 final f = ArchiveStatusFilter.values[idx];
-                return ChoiceChip(
-                  label: Text(f.label),
+                return GlassStatusChip(
+                  label: f.label,
                   selected: filter == f,
-                  onSelected: (_) {
+                  onTap: () {
+                    setState(() => _visibleLimit = _pageSize);
                     ref.read(archiveStatusFilterProvider.notifier).state = f;
                   },
                 );
@@ -134,7 +137,7 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           Expanded(
             child: servicesAsync.when(
@@ -143,18 +146,49 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
                   Center(child: Text('Gagal memuat arsip lama: $e')),
               data: (all) {
                 if (all.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.archive_outlined,
-                    title: 'Belum ada data Arsip Lama',
-                    subtitle: isAdmin
-                        ? 'Klik tombol "Import .SQL" di kanan atas atau buka Pengaturan > Import Database.'
-                        : 'Minta Admin untuk mengimpor file dump MySQL (.SQL) di menu Pengaturan.',
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: GlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.archive_outlined,
+                            size: 36,
+                            color: glass.primaryAccent,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Belum ada data Arsip Lama.',
+                            style: glass.subtitleStyle(),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isAdmin
+                                ? 'Klik tombol "Import .SQL" di kanan atas atau buka Pengaturan > Import Database.'
+                                : 'Minta Admin untuk mengimpor file dump MySQL (.SQL) di menu Pengaturan.',
+                            textAlign: TextAlign.center,
+                            style: glass.captionStyle(),
+                          ),
+                          if (isAdmin) ...[
+                            const SizedBox(height: 16),
+                            GlassButton(
+                              label: 'Import .SQL',
+                              icon: Icons.upload_file_rounded,
+                              onPressed: () =>
+                                  showImportMysqlDialog(context, ref),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   );
                 }
 
                 final filterStatus = filter.status;
                 final filtered = all.where((row) {
-                  final rowStatus = LegacyServiceStatus.fromCode(row.statusCode);
+                  final rowStatus =
+                      LegacyServiceStatus.fromCode(row.statusCode);
                   if (filterStatus != null && rowStatus != filterStatus) {
                     return false;
                   }
@@ -178,6 +212,9 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
                   countByStatus[st] = (countByStatus[st] ?? 0) + 1;
                 }
 
+                final displayed = filtered.take(_visibleLimit).toList();
+                final hasMore = displayed.length < filtered.length;
+
                 return Column(
                   children: [
                     Padding(
@@ -185,249 +222,187 @@ class _LegacyArchivePageState extends ConsumerState<LegacyArchivePage> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'Menampilkan ${filtered.length} dari ${all.length} arsip  •  '
+                          'Menampilkan ${displayed.length} dari ${filtered.length} arsip (${all.length} total)  •  '
                           'Dikerjakan: ${countByStatus[LegacyServiceStatus.dikerjakan]}  •  '
                           'Selesai: ${countByStatus[LegacyServiceStatus.selesai]}  •  '
                           'Diambil: ${countByStatus[LegacyServiceStatus.diambil]}  •  '
                           'Cancel: ${countByStatus[LegacyServiceStatus.cancel]}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: glass.captionStyle(weight: FontWeight.w600),
                         ),
                       ),
                     ),
-                    if (filtered.isEmpty)
-                      const Expanded(
-                        child: EmptyState(
-                          icon: Icons.filter_alt_off_outlined,
-                          title: 'Tidak ada arsip sesuai filter',
-                          subtitle: 'Coba ubah kata kunci atau filter status di atas.',
-                        ),
-                      )
-                    else
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                          child: Card(
-                            clipBehavior: Clip.antiAlias,
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                return SingleChildScrollView(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minWidth: constraints.maxWidth,
-                                      ),
-                                      child: DataTable(
-                                        showCheckboxColumn: false,
-                                        headingRowColor: WidgetStatePropertyAll(
-                                          cs.surfaceContainerHighest
-                                              .withValues(alpha: 0.55),
-                                        ),
-                                        headingTextStyle: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.5,
-                                          color: cs.onSurface,
-                                        ),
-                                        dataRowMinHeight: 54,
-                                        dataRowMaxHeight: 68,
-                                        columnSpacing: 18,
-                                        columns: const [
-                                          DataColumn(label: Text('Kode')),
-                                          DataColumn(label: Text('Tanggal')),
-                                          DataColumn(label: Text('Pelanggan & HP')),
-                                          DataColumn(label: Text('Merek & Tipe')),
-                                          DataColumn(label: Text('Kerusakan')),
-                                          DataColumn(label: Text('Status')),
-                                          DataColumn(label: Text('Total')),
-                                          DataColumn(label: Text('Aksi')),
-                                        ],
-                                        rows: filtered.map((s) {
-                                          final st = LegacyServiceStatus.fromCode(
-                                            s.statusCode,
-                                          );
-                                          return DataRow(
-                                            onSelectChanged: (_) => _openDetail(s),
-                                            cells: [
-                                              DataCell(
-                                                Text(
-                                                  s.serviceCode,
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 12.5,
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                Text(
-                                                  s.serviceDate != null
-                                                      ? AppFormatters.dateNumeric(
-                                                          s.serviceDate!,
-                                                        )
-                                                      : '-',
-                                                  style: const TextStyle(fontSize: 12),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                SizedBox(
-                                                  width: 170,
-                                                  child: Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.center,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        s.customerName.isEmpty
-                                                            ? '-'
-                                                            : s.customerName,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: const TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          fontSize: 12.8,
-                                                        ),
-                                                      ),
-                                                      Text(
-                                                        s.customerPhone.isEmpty
-                                                            ? '-'
-                                                            : s.customerPhone,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          fontSize: 11.2,
-                                                          color:
-                                                              cs.onSurfaceVariant,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                SizedBox(
-                                                  width: 155,
-                                                  child: Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.center,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        s.brand.isEmpty
-                                                            ? '-'
-                                                            : s.brand,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: const TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          fontSize: 12.5,
-                                                        ),
-                                                      ),
-                                                      if (s.modelType.isNotEmpty)
-                                                        Text(
-                                                          s.modelType,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            fontSize: 11,
-                                                            color: cs
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                SizedBox(
-                                                  width: 190,
-                                                  child: Text(
-                                                    s.complaints.isEmpty
-                                                        ? '-'
-                                                        : s.complaints,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                    horizontal: 9,
-                                                    vertical: 4,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: st.color
-                                                        .withValues(alpha: 0.12),
-                                                    borderRadius:
-                                                        BorderRadius.circular(999),
-                                                    border: Border.all(
-                                                      color: st.color.withValues(
-                                                        alpha: 0.35,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  child: Text(
-                                                    st.label,
-                                                    style: TextStyle(
-                                                      color: st.color,
-                                                      fontSize: 11.5,
-                                                      fontWeight: FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                Text(
-                                                  s.totalAmount > 0
-                                                      ? AppFormatters.rupiah(
-                                                          s.totalAmount,
-                                                        )
-                                                      : '-',
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 12.5,
-                                                    color: cs.primary,
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(
-                                                IconButton(
-                                                  tooltip: 'Lihat Detail & Item',
-                                                  icon: const Icon(
-                                                    Icons.open_in_new_rounded,
-                                                    size: 19,
-                                                  ),
-                                                  onPressed: () => _openDetail(s),
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                        child: GlassDataTable<ArchiveService>(
+                          items: displayed,
+                          minWidth: 920,
+                          onRowTap: (s, _) => _openDetail(s),
+                          onScrollNearEnd: hasMore
+                              ? () {
+                                  setState(() {
+                                    _visibleLimit =
+                                        (_visibleLimit + _pageSize).clamp(
+                                      0,
+                                      filtered.length,
+                                    );
+                                  });
+                                }
+                              : null,
+                          emptyIcon: Icons.filter_alt_off_outlined,
+                          emptyMessage:
+                              'Tidak ada arsip yang cocok dengan filter saat ini.',
+                          emptyActionLabel: 'Reset Filter',
+                          onEmptyAction: () {
+                            _searchCtrl.clear();
+                            setState(() => _visibleLimit = _pageSize);
+                            ref
+                                .read(archiveSearchQueryProvider.notifier)
+                                .state = '';
+                            ref
+                                .read(archiveStatusFilterProvider.notifier)
+                                .state = ArchiveStatusFilter.semua;
+                          },
+                          columns: [
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Kode',
+                              width: 132,
+                              cellBuilder: (ctx, s, _) => Text(
+                                s.serviceCode,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: glass
+                                    .bodyStyle(weight: FontWeight.w800)
+                                    .copyWith(fontSize: 12.2),
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Tanggal',
+                              width: 96,
+                              cellBuilder: (ctx, s, _) => Text(
+                                s.serviceDate != null
+                                    ? AppFormatters.dateNumeric(s.serviceDate!)
+                                    : '-',
+                                style: glass.captionStyle(),
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Pelanggan & HP',
+                              flex: 2,
+                              cellBuilder: (ctx, s, _) => Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.customerName.isEmpty
+                                        ? '-'
+                                        : s.customerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: glass
+                                        .bodyStyle(weight: FontWeight.w700)
+                                        .copyWith(fontSize: 12.8),
                                   ),
+                                  Text(
+                                    s.customerPhone.isEmpty
+                                        ? '-'
+                                        : s.customerPhone,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: glass
+                                        .captionStyle()
+                                        .copyWith(fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Merek & Tipe',
+                              flex: 2,
+                              cellBuilder: (ctx, s, _) => Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.brand.isEmpty ? '-' : s.brand,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: glass
+                                        .bodyStyle(weight: FontWeight.w600)
+                                        .copyWith(fontSize: 12.5),
+                                  ),
+                                  if (s.modelType.isNotEmpty)
+                                    Text(
+                                      s.modelType,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: glass
+                                          .captionStyle()
+                                          .copyWith(fontSize: 11),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Kerusakan',
+                              flex: 2,
+                              cellBuilder: (ctx, s, _) => Text(
+                                s.complaints.isEmpty ? '-' : s.complaints,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: glass.captionStyle(
+                                  color: glass.textPrimary,
+                                ),
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Status',
+                              width: 120,
+                              cellBuilder: (ctx, s, _) {
+                                final st =
+                                    LegacyServiceStatus.fromCode(s.statusCode);
+                                return GlassStatusChip.status(
+                                  label: st.label,
+                                  color: st.color,
                                 );
                               },
                             ),
-                          ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Total',
+                              width: 108,
+                              alignment: Alignment.centerRight,
+                              cellBuilder: (ctx, s, _) => Text(
+                                s.totalAmount > 0
+                                    ? AppFormatters.rupiah(s.totalAmount)
+                                    : '-',
+                                style: glass
+                                    .bodyStyle(
+                                      weight: FontWeight.w700,
+                                      color: glass.isDark
+                                          ? glass.textPrimary
+                                          : glass.primaryAccentDeep,
+                                    )
+                                    .copyWith(fontSize: 12.4),
+                              ),
+                            ),
+                            GlassTableColumn<ArchiveService>(
+                              label: 'Aksi',
+                              width: 56,
+                              alignment: Alignment.centerRight,
+                              cellBuilder: (ctx, s, _) => IconButton(
+                                tooltip: 'Lihat Detail & Item',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 18,
+                                ),
+                                onPressed: () => _openDetail(s),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                    ),
                   ],
                 );
               },
@@ -445,32 +420,29 @@ class _ArchiveDetailDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cs = Theme.of(context).colorScheme;
+    final glass = LiquidGlassTheme.of(context);
     final isAdmin = ref.watch(isAdminProvider);
-    final itemsAsync = ref.watch(archiveItemsByServiceProvider(service.serviceCode));
+    final itemsAsync =
+        ref.watch(archiveItemsByServiceProvider(service.serviceCode));
     final status = LegacyServiceStatus.fromCode(service.statusCode);
 
     return AlertDialog(
+      backgroundColor: glass.fillFor(LiquidGlassTier.dense),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(glass.panelRadius),
+        side: BorderSide(color: glass.glassBorderColor),
+      ),
       title: Row(
         children: [
-          const Icon(Icons.archive_outlined),
+          Icon(Icons.archive_outlined, color: glass.sheenEnd),
           const SizedBox(width: 8),
-          Expanded(child: Text('Arsip ${service.serviceCode}')),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: status.color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-            ),
+          Expanded(
             child: Text(
-              status.label,
-              style: TextStyle(
-                color: status.color,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
+              'Arsip ${service.serviceCode}',
+              style: glass.subtitleStyle(),
             ),
           ),
+          GlassStatusChip.status(label: status.label, color: status.color),
         ],
       ),
       content: SizedBox(
@@ -535,9 +507,9 @@ class _ArchiveDetailDialog extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Daftar Item Servis (itemservis)',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                style: glass.bodyStyle(weight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               itemsAsync.when(
@@ -549,28 +521,24 @@ class _ArchiveDetailDialog extends ConsumerWidget {
                 ),
                 error: (e, _) => Text(
                   'Gagal memuat item: $e',
-                  style: TextStyle(color: cs.error),
+                  style: glass.captionStyle(color: glass.danger),
                 ),
                 data: (items) {
                   if (items.isEmpty) {
-                    return Container(
+                    return GlassCard(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      radius: 12,
+                      showShadow: false,
                       child: Text(
                         'Tidak ada rincian itemservis untuk kode ini.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: cs.onSurfaceVariant,
-                        ),
+                        style: glass.captionStyle(),
                       ),
                     );
                   }
-                  return Card(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
+                  return GlassCard(
+                    padding: EdgeInsets.zero,
+                    radius: 14,
+                    showShadow: false,
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
@@ -596,7 +564,7 @@ class _ArchiveDetailDialog extends ConsumerWidget {
                               DataCell(
                                 Text(
                                   it.itemCode.isEmpty ? '-' : it.itemCode,
-                                  style: const TextStyle(fontSize: 12),
+                                  style: glass.captionStyle(),
                                 ),
                               ),
                               DataCell(
@@ -606,21 +574,19 @@ class _ArchiveDetailDialog extends ConsumerWidget {
                                     it.itemName.isEmpty ? '-' : it.itemName,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: glass
+                                        .captionStyle(color: glass.textPrimary)
+                                        .copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ),
                               DataCell(
-                                Text(
-                                  it.kind,
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
+                                Text(it.kind, style: glass.captionStyle()),
                               ),
                               DataCell(Text(qtyLabel)),
-                              DataCell(Text(AppFormatters.rupiah(it.unitPrice))),
+                              DataCell(
+                                Text(AppFormatters.rupiah(it.unitPrice)),
+                              ),
                               DataCell(
                                 Text(
                                   AppFormatters.rupiah(it.amount),
@@ -644,9 +610,9 @@ class _ArchiveDetailDialog extends ConsumerWidget {
         ),
       ),
       actions: [
-        FilledButton(
+        GlassButton(
+          label: 'Tutup',
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Tutup'),
         ),
       ],
     );
@@ -661,52 +627,39 @@ class _DetailSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13.5,
+    final glass = LiquidGlassTheme.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      radius: 14,
+      showShadow: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: glass.bodyStyle(weight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          for (final (k, v) in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 140,
+                    child: Text(k, style: glass.captionStyle()),
+                  ),
+                  Expanded(
+                    child: Text(
+                      v.trim().isEmpty ? '-' : v,
+                      style: glass.captionStyle(
+                        color: glass.textPrimary,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            for (final (k, v) in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 140,
-                      child: Text(
-                        k,
-                        style: TextStyle(
-                          fontSize: 12.3,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        v.trim().isEmpty ? '-' : v,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

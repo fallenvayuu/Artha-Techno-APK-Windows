@@ -10,8 +10,11 @@ import 'core/services/background_monitor_service.dart';
 import 'core/services/cloud_sync_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/liquid_glass_theme.dart';
+import 'core/theme/theme_settings_provider.dart';
 import 'core/utils/platform_info.dart';
 import 'core/widgets/app_scaffold.dart';
+import 'core/widgets/glass/glass_motion.dart';
 import 'features/auth/presentation/login_pin_page.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/reports/providers/reports_provider.dart';
@@ -109,8 +112,9 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
       final nav = _navigatorKey.currentState;
       if (nav == null) return;
       nav.push(
-        MaterialPageRoute(
-          builder: (_) => ServiceDetailPage(orderId: orderId),
+        GlassTransitions.detailRoute(
+          nav.context,
+          ServiceDetailPage(orderId: orderId),
         ),
       );
     });
@@ -132,14 +136,26 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
 
     final currentUser = ref.watch(currentUserProvider);
     final winAlarm = ref.watch(windowsAlarmMonitorProvider);
-    final destination =
-        currentUser == null ? const LoginPinPage() : const AppScaffold();
+    final themeSettings = ref.watch(themeSettingsProvider);
+    final activeTheme = themeSettings.darkMode
+        ? AppTheme.liquidDarkTheme(
+            clarity: themeSettings.glassClarity,
+            powerSaving: themeSettings.powerSaving,
+          )
+        : AppTheme.liquidLightTheme(
+            clarity: themeSettings.glassClarity,
+            powerSaving: themeSettings.powerSaving,
+          );
+    final destination = currentUser == null
+        ? const LoginPinPage(key: ValueKey('login_pin'))
+        : const AppScaffold(key: ValueKey('app_scaffold'));
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(),
+      theme: activeTheme,
+      themeMode: themeSettings.darkMode ? ThemeMode.dark : ThemeMode.light,
       locale: const Locale('id', 'ID'),
       supportedLocales: const [
         Locale('id', 'ID'),
@@ -151,7 +167,9 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) {
-        final baseChild = child ?? const SizedBox.shrink();
+        final baseChild = LiquidGlassBackdrop(
+          child: child ?? const SizedBox.shrink(),
+        );
         if (!PlatformInfo.isWindowsRuntime || !winAlarm.isOverlayVisible) {
           return baseChild;
         }
@@ -210,7 +228,12 @@ class _ArthaTechnoAppState extends ConsumerState<ArthaTechnoApp>
         children: [
           ExcludeFocus(
             excluding: !_splashRemoved && !_splashFadingOut,
-            child: destination,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              switchInCurve: Curves.easeInOut,
+              switchOutCurve: Curves.easeInOut,
+              child: destination,
+            ),
           ),
           if (!_splashRemoved)
             IgnorePointer(

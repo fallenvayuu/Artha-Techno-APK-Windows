@@ -15,19 +15,22 @@ import '../../features/settings/presentation/settings_page.dart';
 import '../constants/app_constants.dart';
 import '../services/cloud_sync_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/liquid_glass_theme.dart';
 import '../utils/platform_info.dart';
 import 'confirm_dialog.dart';
+import 'glass/glass.dart';
 
 /// Breakpoint responsif untuk tata letak layar lebar (Windows / tablet landscape).
 const double kWideLayoutBreakpoint = 900;
 
 /// Indeks tab navigasi utama yang dapat dikontrol dari halaman lain:
-/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan | 4: Laporan | 5: Printer Kassen DT-369 | 6: Arsip Lama (khusus Windows)
+/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan / Lainnya | 4: Laporan | 5: Printer Kassen DT-369 | 6: Arsip Lama (khusus Windows)
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
-/// Shell navigasi utama aplikasi proses servis CV Artha Techno.
-/// - Layar sempit (< 900 px / HP Android): tetap NavigationBar bawah + FAB.
-/// - Layar lebar (>= 900 px / PC Windows): sidebar kiri permanen dengan akses Laporan, Printer & Arsip Lama.
+/// Shell navigasi utama aplikasi proses servis CV Artha Techno (Liquid Glass Biru Laut).
+/// - Layar sempit (< 900 px / HP Android): `GlassBottomBar` melayang 12 px + FAB.
+/// - Layar lebar (>= 900 px / PC Windows): `GlassSidebar` kiri 240 px (tanpa blur)
+///   dengan logo asli CV Artha Techno & transisi halaman halus tanpa antrean animasi.
 class AppScaffold extends ConsumerWidget {
   const AppScaffold({super.key});
 
@@ -41,67 +44,350 @@ class AppScaffold extends ConsumerWidget {
     LegacyArchivePage(),
   ];
 
+  // Urutan menu di sidebar agar Pengaturan terpisah garis pembatas di paling bawah.
+  static const List<int> _windowsNavOrder = [0, 1, 2, 4, 5, 6, 3];
+  static const List<int> _nonWindowsNavOrder = [0, 1, 2, 4, 5, 3];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
     final rawIndex = ref.watch(navIndexProvider);
     final isWide = width >= kWideLayoutBreakpoint;
+    final glass = LiquidGlassTheme.of(context);
 
     if (!isWide) {
       final mobileIndex = rawIndex >= 4 ? 0 : rawIndex;
       return Scaffold(
-        body: IndexedStack(
-          index: mobileIndex,
-          children: _pages.sublist(0, 4),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'global_new_service_fab',
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ServiceFormPage()),
-            );
-          },
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Servis Baru'),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: mobileIndex,
-          onDestinationSelected: (next) {
-            ref.read(navIndexProvider.notifier).state = next;
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: 'Beranda',
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            GlassPageTransitionShell(
+              index: mobileIndex,
+              children: _pages.sublist(0, 4),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.build_circle_outlined),
-              selectedIcon: Icon(Icons.build_circle_rounded),
-              label: 'Servis',
+            Positioned(
+              right: 16,
+              bottom: 92,
+              child: _MobileNewServiceFab(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    GlassTransitions.detailRoute(
+                      context,
+                      const ServiceFormPage(),
+                    ),
+                  );
+                },
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.alarm_outlined),
-              selectedIcon: Icon(Icons.alarm_rounded),
-              label: 'Jadwal',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: 'Pengaturan',
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: GlassBottomBar(
+                items: GlassBottomBar.defaultMobileItems,
+                selectedIndex: mobileIndex,
+                onSelected: (next) {
+                  ref.read(navIndexProvider.notifier).state = next;
+                },
+              ),
             ),
           ],
         ),
       );
     }
 
+    final user = ref.watch(currentUserProvider);
+    final syncStatus = ref.watch(cloudSyncStatusProvider);
+    final overdueCount = ref
+            .watch(serviceDashboardSummaryProvider)
+            .valueOrNull
+            ?.overdueCount ??
+        0;
+    final failedPrintCount = ref.watch(failedPrintRecordsProvider).length;
+
+    final showArchive = PlatformInfo.isWindows;
+    final navOrder = showArchive ? _windowsNavOrder : _nonWindowsNavOrder;
+    final sidebarItems = <GlassNavItem>[
+      const GlassNavItem(
+        icon: Icons.dashboard_outlined,
+        selectedIcon: Icons.dashboard_rounded,
+        label: 'Beranda',
+      ),
+      const GlassNavItem(
+        icon: Icons.build_circle_outlined,
+        selectedIcon: Icons.build_circle_rounded,
+        label: 'Daftar Servis',
+      ),
+      GlassNavItem(
+        icon: Icons.alarm_outlined,
+        selectedIcon: Icons.alarm_rounded,
+        label: 'Jadwal & Alarm',
+        badgeCount: overdueCount,
+      ),
+      const GlassNavItem(
+        icon: Icons.assessment_outlined,
+        selectedIcon: Icons.assessment_rounded,
+        label: 'Laporan Excel/PDF',
+      ),
+      GlassNavItem(
+        icon: Icons.print_outlined,
+        selectedIcon: Icons.print_rounded,
+        label: 'Printer Kassen DT-369',
+        badgeCount: failedPrintCount,
+      ),
+      if (showArchive)
+        const GlassNavItem(
+          icon: Icons.archive_outlined,
+          selectedIcon: Icons.archive_rounded,
+          label: 'Arsip Lama',
+        ),
+      const GlassNavItem(
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings_rounded,
+        label: 'Pengaturan',
+      ),
+    ];
+
+    final activeSidebarIndex = navOrder.indexOf(rawIndex).clamp(
+          0,
+          sidebarItems.length - 1,
+        );
+
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Row(
         children: [
-          _DesktopSidebar(selectedIndex: rawIndex),
-          const VerticalDivider(width: 1, thickness: 1),
+          GlassSidebar(
+            items: sidebarItems,
+            selectedIndex: activeSidebarIndex,
+            dividerBeforeIndex: sidebarItems.length - 1,
+            onSelected: (pos) {
+              ref.read(navIndexProvider.notifier).state = navOrder[pos];
+            },
+            header: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      // Logo asli CV Artha Techno tetap dipertahankan
+                      Container(
+                        width: 42,
+                        height: 42,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF04162B),
+                              LiquidGlassTheme.deepOceanBlue,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.28),
+                          ),
+                          boxShadow: glass.powerSaving
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: LiquidGlassTheme.deepOceanBlue
+                                        .withValues(alpha: 0.24),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                        ),
+                        child: Image.asset(
+                          'assets/images/logo_artha_techno.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppConstants.appName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: glass.subtitleStyle().copyWith(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            Text(
+                              'Servis & Alarm PC',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: glass.captionStyle().copyWith(
+                                    fontSize: 11.2,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  GlassButton(
+                    label: 'Servis Baru',
+                    icon: Icons.add_rounded,
+                    expand: true,
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        GlassTransitions.detailRoute(
+                          context,
+                          const ServiceFormPage(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (syncStatus.available
+                              ? AppTheme.successColor
+                              : glass.textSecondary)
+                          .withValues(alpha: glass.isDark ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: (syncStatus.available
+                                ? AppTheme.successColor
+                                : glass.textSecondary)
+                            .withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          syncStatus.syncing
+                              ? Icons.sync_rounded
+                              : (syncStatus.available
+                                  ? Icons.cloud_done_outlined
+                                  : Icons.cloud_off_outlined),
+                          size: 16,
+                          color: syncStatus.available
+                              ? (glass.isDark
+                                  ? const Color(0xFF86EFAC)
+                                  : AppTheme.successColor)
+                              : glass.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            syncStatus.syncing
+                                ? 'Menyinkronkan...'
+                                : (syncStatus.available
+                                    ? 'Cloud aktif'
+                                    : 'Mode offline lokal'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: glass.captionStyle(
+                              weight: FontWeight.w700,
+                              color: syncStatus.available
+                                  ? (glass.isDark
+                                      ? const Color(0xFF86EFAC)
+                                      : AppTheme.successColor)
+                                  : glass.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (user != null) ...[
+                    const SizedBox(height: 10),
+                    GlassCard(
+                      padding: const EdgeInsets.all(10),
+                      radius: 14,
+                      showShadow: false,
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: glass.primaryAccent
+                                .withValues(alpha: glass.isDark ? 0.34 : 0.14),
+                            child: Icon(
+                              UserRole.fromCode(user.role) == UserRole.admin
+                                  ? Icons.admin_panel_settings_rounded
+                                  : Icons.person_rounded,
+                              size: 18,
+                              color: glass.isDark
+                                  ? glass.sheenStart
+                                  : glass.primaryAccent,
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: glass.captionStyle(
+                                    color: glass.textPrimary,
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  UserRole.fromCode(user.role).label,
+                                  style: glass.captionStyle().copyWith(
+                                        fontSize: 10.8,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Keluar / Ganti Akun',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () async {
+                              final ok = await showConfirmDialog(
+                                context,
+                                title: 'Keluar Akun?',
+                                message:
+                                    'Anda akan kembali ke layar Login PIN untuk masuk dengan akun lain.',
+                                confirmLabel: 'Keluar',
+                              );
+                              if (ok) {
+                                ref.read(currentUserProvider.notifier).logout();
+                              }
+                            },
+                            icon: Icon(
+                              Icons.logout_rounded,
+                              size: 19,
+                              color: glass.isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : glass.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
           Expanded(
-            child: IndexedStack(
+            child: GlassPageTransitionShell(
               index: rawIndex,
               children: _pages,
             ),
@@ -112,374 +398,18 @@ class AppScaffold extends ConsumerWidget {
   }
 }
 
-class _DesktopSidebar extends ConsumerWidget {
-  const _DesktopSidebar({required this.selectedIndex});
-
-  final int selectedIndex;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cs = Theme.of(context).colorScheme;
-    final user = ref.watch(currentUserProvider);
-    final syncStatus = ref.watch(cloudSyncStatusProvider);
-    final overdueCount = ref
-            .watch(serviceDashboardSummaryProvider)
-            .valueOrNull
-            ?.overdueCount ??
-        0;
-    final failedPrintCount = ref.watch(failedPrintRecordsProvider).length;
-
-    return Container(
-      width: 248,
-      color: cs.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Brand header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF04162B), AppTheme.seedColor],
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Image.asset(
-                    'assets/images/logo_artha_techno.png',
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppConstants.appName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 15,
-                          color: AppTheme.seedColor,
-                        ),
-                      ),
-                      Text(
-                        'Servis & Alarm PC',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Tombol aksi cepat utama
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 46),
-              ),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ServiceFormPage()),
-                );
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Servis Baru'),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Navigasi utama
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              children: [
-                _SidebarNavTile(
-                  icon: Icons.dashboard_outlined,
-                  selectedIcon: Icons.dashboard_rounded,
-                  label: 'Beranda',
-                  selected: selectedIndex == 0,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 0,
-                ),
-                _SidebarNavTile(
-                  icon: Icons.build_circle_outlined,
-                  selectedIcon: Icons.build_circle_rounded,
-                  label: 'Daftar Servis',
-                  selected: selectedIndex == 1,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 1,
-                ),
-                _SidebarNavTile(
-                  icon: Icons.alarm_outlined,
-                  selectedIcon: Icons.alarm_rounded,
-                  label: 'Jadwal & Alarm',
-                  selected: selectedIndex == 2,
-                  badgeCount: overdueCount,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 2,
-                ),
-                _SidebarNavTile(
-                  icon: Icons.assessment_outlined,
-                  selectedIcon: Icons.assessment_rounded,
-                  label: 'Laporan Excel/PDF',
-                  selected: selectedIndex == 4,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 4,
-                ),
-                _SidebarNavTile(
-                  icon: Icons.print_outlined,
-                  selectedIcon: Icons.print_rounded,
-                  label: 'Printer Kassen DT-369',
-                  selected: selectedIndex == 5,
-                  badgeCount: failedPrintCount,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 5,
-                ),
-                if (PlatformInfo.isWindows)
-                  _SidebarNavTile(
-                    icon: Icons.archive_outlined,
-                    selectedIcon: Icons.archive_rounded,
-                    label: 'Arsip Lama',
-                    selected: selectedIndex == 6,
-                    onTap: () => ref.read(navIndexProvider.notifier).state = 6,
-                  ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                  child: Divider(height: 1),
-                ),
-                _SidebarNavTile(
-                  icon: Icons.settings_outlined,
-                  selectedIcon: Icons.settings_rounded,
-                  label: 'Pengaturan',
-                  selected: selectedIndex == 3,
-                  onTap: () => ref.read(navIndexProvider.notifier).state = 3,
-                ),
-              ],
-            ),
-          ),
-
-          // Status cloud sync & pengguna aktif
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (syncStatus.available
-                            ? AppTheme.successColor
-                            : cs.outlineVariant)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        syncStatus.syncing
-                            ? Icons.sync_rounded
-                            : (syncStatus.available
-                                ? Icons.cloud_done_outlined
-                                : Icons.cloud_off_outlined),
-                        size: 16,
-                        color: syncStatus.available
-                            ? AppTheme.successColor
-                            : cs.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          syncStatus.syncing
-                              ? 'Menyinkronkan...'
-                              : (syncStatus.available
-                                  ? 'Cloud aktif'
-                                  : 'Mode offline lokal'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: syncStatus.available
-                                ? AppTheme.successColor
-                                : cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (user != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 17,
-                          backgroundColor: cs.primaryContainer,
-                          child: Icon(
-                            UserRole.fromCode(user.role) == UserRole.admin
-                                ? Icons.admin_panel_settings_rounded
-                                : Icons.person_rounded,
-                            size: 18,
-                            color: cs.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                              Text(
-                                UserRole.fromCode(user.role).label,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Keluar / Ganti Akun',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () async {
-                            final ok = await showConfirmDialog(
-                              context,
-                              title: 'Keluar Akun?',
-                              message:
-                                  'Anda akan kembali ke layar Login PIN untuk masuk dengan akun lain.',
-                              confirmLabel: 'Keluar',
-                            );
-                            if (ok) {
-                              ref.read(currentUserProvider.notifier).logout();
-                            }
-                          },
-                          icon: const Icon(
-                            Icons.logout_rounded,
-                            size: 19,
-                            color: AppTheme.dangerColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SidebarNavTile extends StatelessWidget {
-  const _SidebarNavTile({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.badgeCount = 0,
-  });
-
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final int badgeCount;
+class _MobileNewServiceFab extends StatelessWidget {
+  const _MobileNewServiceFab({required this.onPressed});
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: selected
-            ? cs.primaryContainer.withValues(alpha: 0.85)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? selectedIcon : icon,
-                  size: 21,
-                  color: selected ? cs.primary : cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected ? cs.primary : cs.onSurface,
-                    ),
-                  ),
-                ),
-                if (badgeCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.dangerColor,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final glass = LiquidGlassTheme.of(context);
+    return GlassButton(
+      label: 'Servis Baru',
+      icon: Icons.add_rounded,
+      height: glass.minTouchTarget,
+      onPressed: onPressed,
     );
   }
 }

@@ -6,8 +6,9 @@ import '../../../../core/utils/service_alarm_helper.dart';
 
 /// Pop-up peringatan penuh bergaya "DANGER" untuk Windows.
 ///
-/// Menggabungkan seluruh alarm aktif (mendekati / melewati batas waktu)
-/// dalam satu daftar sehingga tidak menumpuk banyak jendela terpisah.
+/// Latar merah solid (`#B42318`) tanpa efek kaca, muncul cepat `180 ms easeOut`,
+/// ikon berdenyut, dan urutan tombol sesuai PRD:
+/// **Lihat Detail**, **Ingatkan 1 Jam Lagi**, **Stop Alarm**.
 class DangerAlarmOverlay extends StatefulWidget {
   const DangerAlarmOverlay({
     super.key,
@@ -37,8 +38,9 @@ class DangerAlarmOverlay extends StatefulWidget {
 }
 
 class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
+  late final AnimationController _enterCtrl;
 
   @override
   void initState() {
@@ -47,10 +49,15 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
+    _enterCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    )..forward();
   }
 
   @override
   void dispose() {
+    _enterCtrl.dispose();
     _pulseCtrl.dispose();
     super.dispose();
   }
@@ -68,41 +75,26 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
                 ? '$overdueCount Servis Melewati Batas Waktu!'
                 : '$dueSoonCount Servis Mendekati Batas Waktu!');
 
+    final enterCurve = CurvedAnimation(
+      parent: _enterCtrl,
+      curve: Curves.easeOut,
+    );
+
     return Material(
       color: Colors.transparent,
-      child: AnimatedBuilder(
-        animation: _pulseCtrl,
-        builder: (context, child) {
-          final pulse = _pulseCtrl.value;
-          final bgTop = Color.lerp(
-            const Color(0xFF7F1D1D),
-            const Color(0xFFB91C1C),
-            pulse,
-          )!;
-          final bgBottom = Color.lerp(
-            const Color(0xFF450A0A),
-            const Color(0xFF7F1D1D),
-            pulse,
-          )!;
-          final borderCol = Color.lerp(
-            const Color(0xFFFCA5A5),
-            const Color(0xFFFBBF24),
-            pulse,
-          )!;
-
-          return Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [bgTop, bgBottom],
+      child: FadeTransition(
+        opacity: enterCurve,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.98, end: 1.0).animate(enterCurve),
+          child: Container(
+            // Latar merah solid tanpa efek kaca sesuai PRD.
+            decoration: const BoxDecoration(
+              color: Color(0xFFB42318),
+              border: Border.fromBorderSide(
+                BorderSide(color: Color(0xFFFDE047), width: 4),
               ),
-              border: Border.all(color: borderCol, width: 5),
             ),
-            child: child,
-          );
-        },
-        child: SafeArea(
+            child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
@@ -225,65 +217,39 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
 
                     const SizedBox(height: 18),
 
-                    // Footer aksi utama
-                    Row(
+                    // Footer aksi utama — urutan PRD: Lihat detail, Ingatkan lagi, Stop alarm
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 12,
+                      runSpacing: 10,
                       children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white70),
-                            minimumSize: const Size(0, 52),
-                          ),
-                          onPressed: widget.onToggleSound,
-                          icon: Icon(
-                            widget.soundEnabled
-                                ? Icons.volume_up_rounded
-                                : Icons.volume_off_rounded,
-                          ),
-                          label: Text(
-                            widget.soundEnabled
-                                ? 'Suara Aktif'
-                                : 'Suara Dibisukan',
-                          ),
-                        ),
-                        const Spacer(),
-                        if (widget.isTestAlarm && widget.alerts.isEmpty) ...[
+                        if (widget.alerts.isNotEmpty)
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF991B1B),
-                              minimumSize: const Size(220, 52),
+                              backgroundColor: const Color(0xFFFDE047),
+                              foregroundColor: const Color(0xFF450A0A),
+                              minimumSize: const Size(170, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
-                            onPressed: widget.onDismissTest,
-                            icon: const Icon(Icons.check_circle_outline_rounded),
+                            onPressed: () =>
+                                widget.onViewDetail(widget.alerts.first),
+                            icon: const Icon(Icons.visibility_rounded),
                             label: const Text(
-                              'Tutup Simulasi Alarm',
-                              style: TextStyle(fontWeight: FontWeight.w800),
+                              'Lihat Detail',
+                              style: TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),
-                        ] else ...[
-                          if (widget.alerts.length == 1) ...[
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFFDE047),
-                                foregroundColor: const Color(0xFF450A0A),
-                                minimumSize: const Size(180, 52),
-                              ),
-                              onPressed: () =>
-                                  widget.onViewDetail(widget.alerts.first),
-                              icon: const Icon(Icons.open_in_new_rounded),
-                              label: const Text(
-                                'Lihat Detail',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
+                        if (widget.alerts.isNotEmpty)
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF991B1B),
-                              minimumSize: const Size(230, 52),
+                              foregroundColor: const Color(0xFF7F1D1D),
+                              minimumSize: const Size(210, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
                             onPressed: widget.onSnoozeAll,
                             icon: const Icon(Icons.snooze_rounded),
@@ -292,7 +258,51 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
                               style: TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),
-                        ],
+                        if (widget.isTestAlarm && widget.alerts.isEmpty)
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF7F1D1D),
+                              minimumSize: const Size(190, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: widget.onDismissTest,
+                            icon: const Icon(Icons.stop_circle_outlined),
+                            label: const Text(
+                              'Stop Alarm',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Colors.white,
+                                width: 1.5,
+                              ),
+                              minimumSize: const Size(170, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: widget.onToggleSound,
+                            icon: Icon(
+                              widget.soundEnabled
+                                  ? Icons.stop_circle_outlined
+                                  : Icons.volume_off_rounded,
+                            ),
+                            label: Text(
+                              widget.soundEnabled
+                                  ? 'Stop Alarm'
+                                  : 'Alarm Dibisukan',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -300,6 +310,8 @@ class _DangerAlarmOverlayState extends State<DangerAlarmOverlay>
               ),
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

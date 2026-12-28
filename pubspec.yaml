@@ -1,7 +1,7 @@
 name: cv_artha_techno_stok
 description: Aplikasi tracking proses servis barang diterima dan alarm jadwal selesai untuk CV Artha Techno.
 publish_to: 'none'
-version: 1.4.1+6
+version: 1.5.0+7
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

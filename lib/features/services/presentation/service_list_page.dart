@@ -3,21 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/liquid_glass_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
-import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/glass/glass.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/services_provider.dart';
 import 'service_detail_page.dart';
 import 'service_form_page.dart';
 import 'widgets/service_card.dart';
 
-/// Daftar seluruh servis barang diterima dengan pencarian & filter status.
-/// - Layar sempit (< 900 px): kartu `ServiceCard`.
-/// - Layar lebar (>= 900 px): tabel lebar `DataTable` lengkap dengan aksi cepat.
+/// Daftar seluruh servis barang diterima (Liquid Glass Biru Laut):
+/// - 3 kartu ringkasan di atas (`Masuk`, `Dikerjakan`, `Mendekati batas` / `Tenggat`).
+/// - Pencarian kaca + chip filter bulat penuh.
+/// - Windows (>= 900 px): `GlassDataTable` baris 52 px + header menempel blur.
+/// - HP (< 900 px): `ListView.builder` berisi kartu `ServiceCard`.
 class ServiceListPage extends ConsumerStatefulWidget {
   const ServiceListPage({super.key});
 
@@ -32,6 +35,21 @@ class _ServiceListPageState extends ConsumerState<ServiceListPage> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _openNewService() {
+    Navigator.of(context).push(
+      GlassTransitions.detailRoute(context, const ServiceFormPage()),
+    );
+  }
+
+  void _openDetail(ServiceOrder order) {
+    Navigator.of(context).push(
+      GlassTransitions.detailRoute(
+        context,
+        ServiceDetailPage(orderId: order.id),
+      ),
+    );
   }
 
   Future<void> _confirmAndDelete(ServiceOrder order) async {
@@ -57,320 +75,271 @@ class _ServiceListPageState extends ConsumerState<ServiceListPage> {
     final query = ref.watch(serviceSearchQueryProvider).trim().toLowerCase();
     final filter = ref.watch(serviceListFilterProvider);
     final isAdmin = ref.watch(isAdminProvider);
+    final glass = LiquidGlassTheme.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+    final hPad = isWide ? glass.pagePaddingDesktop : glass.pagePaddingMobile;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Daftar Servis'),
+        title: Text('Daftar Servis', style: glass.titleStyle()),
         actions: [
           if (isWide)
             Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                ),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ServiceFormPage()),
-                  );
-                },
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Terima Servis Baru'),
+              padding: const EdgeInsets.only(right: 24),
+              child: GlassButton(
+                label: 'Terima Servis Baru',
+                icon: Icons.add_rounded,
+                onPressed: _openNewService,
               ),
             )
           else
-            IconButton(
-              tooltip: 'Terima Servis Baru',
-              icon: const Icon(Icons.add_circle_outline_rounded),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ServiceFormPage()),
-                );
-              },
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Terima Servis Baru',
+                icon: Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: glass.textPrimary,
+                ),
+                onPressed: _openNewService,
+              ),
             ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(isWide ? 24 : 16, 8, isWide ? 24 : 16, 8),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Cari nama, kode servis, HP, merek, keluhan...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          ref.read(serviceSearchQueryProvider.notifier).state =
-                              '';
-                        },
+      body: ordersAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => Center(child: Text('Gagal memuat servis: $err')),
+        data: (orders) {
+          final now = DateTime.now();
+
+          var incomingCount = 0;
+          var workingCount = 0;
+          var nearDueCount = 0;
+          for (final o in orders) {
+            final st = ServiceStatus.fromCode(o.status);
+            if (st.isCheckingPhase) incomingCount++;
+            if (st == ServiceStatus.pengerjaan) workingCount++;
+            final alarm = ServiceAlarmHelper.activeAlarmFor(o, now: now);
+            if (alarm != null && (alarm.isOverdue || alarm.isDueSoon)) {
+              nearDueCount++;
+            }
+          }
+
+          final filtered = orders.where((o) {
+            final status = ServiceStatus.fromCode(o.status);
+            final alarm = ServiceAlarmHelper.activeAlarmFor(o, now: now);
+
+            final matchesFilter = switch (filter) {
+              ServiceListFilter.semua => true,
+              ServiceListFilter.lewatBatas => alarm != null && alarm.isOverdue,
+              ServiceListFilter.diterima => status == ServiceStatus.diterima,
+              ServiceListFilter.prosesCek => status == ServiceStatus.prosesCek,
+              ServiceListFilter.pengerjaan =>
+                status == ServiceStatus.pengerjaan,
+              ServiceListFilter.selesai => status == ServiceStatus.selesai,
+              ServiceListFilter.sudahDiambil =>
+                status == ServiceStatus.sudahDiambil,
+              ServiceListFilter.dibatalkan =>
+                status == ServiceStatus.dibatalkan,
+            };
+            if (!matchesFilter) return false;
+
+            if (query.isEmpty) return true;
+            final haystack = [
+              o.serviceCode,
+              if (AppFormatters.isProvisionalServiceCode(o.serviceCode))
+                'sementara',
+              o.customerName,
+              o.customerPhone,
+              o.deviceType,
+              o.brandModel,
+              o.complaint,
+              o.cancelReason,
+              o.technicianName,
+            ].join(' ').toLowerCase();
+            return haystack.contains(query);
+          }).toList();
+
+          return Column(
+            children: [
+              // 3 kartu ringkasan sesuai PRD (Masuk, Dikerjakan, Mendekati batas / Tenggat)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ListStatCard(
+                        label: 'Masuk',
+                        value: '$incomingCount',
+                        accent: glass.primaryAccent,
+                        onTap: () => ref
+                            .read(serviceListFilterProvider.notifier)
+                            .state = ServiceListFilter.prosesCek,
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ListStatCard(
+                        label: 'Dikerjakan',
+                        value: '$workingCount',
+                        accent: glass.sheenEnd,
+                        onTap: () => ref
+                            .read(serviceListFilterProvider.notifier)
+                            .state = ServiceListFilter.pengerjaan,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ListStatCard(
+                        label: isWide ? 'Mendekati batas' : 'Tenggat',
+                        value: '$nearDueCount',
+                        accent: glass.danger,
+                        onTap: () => ref
+                            .read(serviceListFilterProvider.notifier)
+                            .state = ServiceListFilter.lewatBatas,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              onChanged: (v) {
-                ref.read(serviceSearchQueryProvider.notifier).state = v;
-              },
-            ),
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: ServiceListFilter.values.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final f = ServiceListFilter.values[i];
-                final selected = filter == f;
-                return ChoiceChip(
-                  label: Text(f.label),
-                  selected: selected,
-                  onSelected: (_) {
-                    ref.read(serviceListFilterProvider.notifier).state = f;
+
+              // Kolom pencarian kaca pekat
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 10),
+                child: GlassInput.search(
+                  controller: _searchCtrl,
+                  hintText: 'Cari kode, nama pelanggan, HP, merek, keluhan...',
+                  onChanged: (v) {
+                    ref.read(serviceSearchQueryProvider.notifier).state = v;
                   },
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ordersAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) =>
-                  Center(child: Text('Gagal memuat servis: $err')),
-              data: (orders) {
-                final now = DateTime.now();
-                final filtered = orders.where((o) {
-                  final status = ServiceStatus.fromCode(o.status);
-                  final alarm = ServiceAlarmHelper.activeAlarmFor(o, now: now);
+                  onClear: () {
+                    _searchCtrl.clear();
+                    ref.read(serviceSearchQueryProvider.notifier).state = '';
+                  },
+                ),
+              ),
 
-                  final matchesFilter = switch (filter) {
-                    ServiceListFilter.semua => true,
-                    ServiceListFilter.lewatBatas =>
-                      alarm != null && alarm.isOverdue,
-                    ServiceListFilter.diterima =>
-                      status == ServiceStatus.diterima,
-                    ServiceListFilter.prosesCek =>
-                      status == ServiceStatus.prosesCek,
-                    ServiceListFilter.pengerjaan =>
-                      status == ServiceStatus.pengerjaan,
-                    ServiceListFilter.selesai =>
-                      status == ServiceStatus.selesai,
-                    ServiceListFilter.sudahDiambil =>
-                      status == ServiceStatus.sudahDiambil,
-                    ServiceListFilter.dibatalkan =>
-                      status == ServiceStatus.dibatalkan,
-                  };
-                  if (!matchesFilter) return false;
-
-                  if (query.isEmpty) return true;
-                  final haystack = [
-                    o.serviceCode,
-                    if (AppFormatters.isProvisionalServiceCode(o.serviceCode))
-                      'sementara',
-                    o.customerName,
-                    o.customerPhone,
-                    o.deviceType,
-                    o.brandModel,
-                    o.complaint,
-                    o.cancelReason,
-                    o.technicianName,
-                  ].join(' ').toLowerCase();
-                  return haystack.contains(query);
-                }).toList();
-
-                if (filtered.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.build_circle_outlined,
-                    title: orders.isEmpty
-                        ? 'Belum ada data servis'
-                        : 'Tidak ada servis sesuai filter',
-                    subtitle: orders.isEmpty
-                        ? 'Klik tombol "Servis Baru" untuk mencatat unit yang diterima.'
-                        : 'Coba ubah kata kunci atau filter status di atas.',
-                  );
-                }
-
-                if (isWide) {
-                  return _ServiceDataTable(
-                    orders: filtered,
-                    now: now,
-                    isAdmin: isAdmin,
-                    onTap: (order) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ServiceDetailPage(orderId: order.id),
-                        ),
-                      );
-                    },
-                    onWhatsApp: (order) =>
-                        contactCustomerViaWhatsApp(context, order),
-                    onDelete: isAdmin ? _confirmAndDelete : null,
-                  );
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, idx) {
-                    final order = filtered[idx];
-                    return ServiceCard(
-                      order: order,
+              // Chip filter bulat penuh
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: ServiceListFilter.values.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final f = ServiceListFilter.values[i];
+                    return GlassStatusChip(
+                      label: f.label,
+                      selected: filter == f,
                       onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ServiceDetailPage(orderId: order.id),
-                          ),
-                        );
+                        ref.read(serviceListFilterProvider.notifier).state = f;
                       },
-                      onWhatsApp: () =>
-                          contactCustomerViaWhatsApp(context, order),
-                      onDelete:
-                          isAdmin ? () => _confirmAndDelete(order) : null,
                     );
                   },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+                ),
+              ),
 
-class _ServiceDataTable extends StatelessWidget {
-  const _ServiceDataTable({
-    required this.orders,
-    required this.now,
-    required this.isAdmin,
-    required this.onTap,
-    required this.onWhatsApp,
-    this.onDelete,
-  });
+              const SizedBox(height: 12),
 
-  final List<ServiceOrder> orders;
-  final DateTime now;
-  final bool isAdmin;
-  final ValueChanged<ServiceOrder> onTap;
-  final ValueChanged<ServiceOrder> onWhatsApp;
-  final ValueChanged<ServiceOrder>? onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
-                    showCheckboxColumn: false,
-                    headingRowColor: WidgetStatePropertyAll(
-                      cs.surfaceContainerHighest.withValues(alpha: 0.55),
-                    ),
-                    headingTextStyle: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                      color: cs.onSurface,
-                    ),
-                    dataRowMinHeight: 58,
-                    dataRowMaxHeight: 72,
-                    columnSpacing: 20,
-                    columns: const [
-                      DataColumn(label: Text('Kode')),
-                      DataColumn(label: Text('Pelanggan & HP')),
-                      DataColumn(label: Text('Unit')),
-                      DataColumn(label: Text('Keluhan / Cancel')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Batas Alarm')),
-                      DataColumn(label: Text('Biaya')),
-                      DataColumn(label: Text('Aksi')),
-                    ],
-                    rows: orders.map((order) {
-                      final status = ServiceStatus.fromCode(order.status);
-                      final statusColor =
-                          ServiceAlarmHelper.statusColor(status);
-                      final alarm = ServiceAlarmHelper.activeAlarmFor(
-                        order,
-                        now: now,
-                      );
-                      final cost = order.finalCost > 0
-                          ? order.finalCost
-                          : order.estimatedCost;
-
-                      return DataRow(
-                        onSelectChanged: (_) => onTap(order),
-                        color: alarm != null && alarm.isOverdue
-                            ? WidgetStatePropertyAll(
-                                const Color(0xFFB91C1C).withValues(alpha: 0.05),
-                              )
-                            : null,
-                        cells: [
-                          DataCell(
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  order.serviceCode,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                                if (AppFormatters.isProvisionalServiceCode(
-                                    order.serviceCode))
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 2),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFD97706)
-                                          .withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: const Color(0xFFD97706)
-                                            .withValues(alpha: 0.45),
+              Expanded(
+                child: isWide
+                    ? Padding(
+                        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 20),
+                        child: GlassDataTable<ServiceOrder>(
+                          items: filtered,
+                          onRowTap: (order, _) => _openDetail(order),
+                          emptyIcon: Icons.build_circle_outlined,
+                          emptyMessage: orders.isEmpty
+                              ? 'Belum ada data servis yang tercatat.'
+                              : 'Tidak ada servis sesuai filter atau kata kunci.',
+                          emptyActionLabel: orders.isEmpty
+                              ? 'Terima Servis Baru'
+                              : 'Reset Filter',
+                          onEmptyAction: () {
+                            if (orders.isEmpty) {
+                              _openNewService();
+                            } else {
+                              _searchCtrl.clear();
+                              ref
+                                  .read(serviceSearchQueryProvider.notifier)
+                                  .state = '';
+                              ref
+                                  .read(serviceListFilterProvider.notifier)
+                                  .state = ServiceListFilter.semua;
+                            }
+                          },
+                          minWidth: 920,
+                          columns: [
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Kode',
+                              width: 132,
+                              cellBuilder: (ctx, order, _) => Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          order.serviceCode,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: glass.bodyStyle(
+                                            weight: FontWeight.w800,
+                                          ).copyWith(fontSize: 12.5),
+                                        ),
                                       ),
-                                    ),
-                                    child: const Text(
-                                      'Sementara',
-                                      style: TextStyle(
-                                        fontSize: 9.8,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFFB45309),
+                                    ],
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppFormatters.dateNumeric(
+                                          order.receivedAt,
+                                        ),
+                                        style: glass.captionStyle().copyWith(
+                                              fontSize: 11,
+                                            ),
                                       ),
-                                    ),
+                                      if (AppFormatters
+                                          .isProvisionalServiceCode(
+                                        order.serviceCode,
+                                      )) ...[
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 5,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFD97706)
+                                                .withValues(alpha: 0.16),
+                                            borderRadius:
+                                                BorderRadius.circular(5),
+                                          ),
+                                          child: const Text(
+                                            'Sementara',
+                                            style: TextStyle(
+                                              fontSize: 9.2,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF92400E),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                Text(
-                                  AppFormatters.dateNumeric(order.receivedAt),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 170,
-                              child: Column(
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Pelanggan & HP',
+                              flex: 2,
+                              cellBuilder: (ctx, order, _) => Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -378,10 +347,9 @@ class _ServiceDataTable extends StatelessWidget {
                                     order.customerName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                    ),
+                                    style: glass.bodyStyle(
+                                      weight: FontWeight.w700,
+                                    ).copyWith(fontSize: 13),
                                   ),
                                   Text(
                                     order.customerPhone.isEmpty
@@ -389,19 +357,17 @@ class _ServiceDataTable extends StatelessWidget {
                                         : order.customerPhone,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                    style: glass.captionStyle().copyWith(
+                                          fontSize: 11.2,
+                                        ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 160,
-                              child: Column(
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Unit',
+                              flex: 2,
+                              cellBuilder: (ctx, order, _) => Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -409,152 +375,267 @@ class _ServiceDataTable extends StatelessWidget {
                                     order.brandModel,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12.8,
-                                    ),
+                                    style: glass.bodyStyle(
+                                      weight: FontWeight.w600,
+                                    ).copyWith(fontSize: 12.8),
                                   ),
                                   Text(
                                     order.deviceType,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: glass.captionStyle().copyWith(
+                                          fontSize: 11,
+                                        ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 200,
-                              child: Text(
-                                status == ServiceStatus.dibatalkan &&
-                                        order.cancelReason.isNotEmpty
-                                    ? 'Cancel: ${order.cancelReason}'
-                                    : order.complaint,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.2,
-                                  color: status == ServiceStatus.dibatalkan
-                                      ? statusColor
-                                      : cs.onSurface,
-                                ),
-                              ),
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Keluhan / Cancel',
+                              flex: 2,
+                              cellBuilder: (ctx, order, _) {
+                                final status =
+                                    ServiceStatus.fromCode(order.status);
+                                return Text(
+                                  status == ServiceStatus.dibatalkan &&
+                                          order.cancelReason.isNotEmpty
+                                      ? 'Cancel: ${order.cancelReason}'
+                                      : order.complaint,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: glass.captionStyle(
+                                    color: status == ServiceStatus.dibatalkan
+                                        ? glass.readableStatusTextColor(
+                                            ServiceAlarmHelper.statusColor(
+                                              status,
+                                            ),
+                                          )
+                                        : glass.textPrimary,
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                          DataCell(
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: statusColor.withValues(alpha: 0.35),
-                                ),
-                              ),
-                              child: Text(
-                                status.label,
-                                style: TextStyle(
-                                  color: statusColor,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Status',
+                              width: 146,
+                              cellBuilder: (ctx, order, _) {
+                                final status =
+                                    ServiceStatus.fromCode(order.status);
+                                return GlassStatusChip.status(
+                                  label: status.label,
+                                  color: ServiceAlarmHelper.statusColor(status),
+                                );
+                              },
                             ),
-                          ),
-                          DataCell(
-                            alarm == null
-                                ? Text(
-                                    'Selesai / Nonaktif',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: cs.onSurfaceVariant,
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Batas Alarm',
+                              width: 132,
+                              cellBuilder: (ctx, order, _) {
+                                final alarm = ServiceAlarmHelper.activeAlarmFor(
+                                  order,
+                                  now: now,
+                                );
+                                if (alarm == null) {
+                                  return Text(
+                                    'Nonaktif',
+                                    style: glass.captionStyle(),
+                                  );
+                                }
+                                return Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      alarm.countdownText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: glass.captionStyle(
+                                        color: glass.readableStatusTextColor(
+                                          alarm.accentColor,
+                                        ),
+                                        weight: FontWeight.w800,
+                                      ),
                                     ),
-                                  )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        alarm.countdownText,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12,
-                                          color: alarm.accentColor,
-                                        ),
-                                      ),
-                                      Text(
-                                        AppFormatters.dateTime(alarm.dueAt),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                          DataCell(
-                            Text(
-                              cost > 0 ? AppFormatters.rupiah(cost) : '-',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                                color: cs.primary,
-                              ),
+                                    Text(
+                                      AppFormatters.dateNumeric(alarm.dueAt),
+                                      style: glass.captionStyle().copyWith(
+                                            fontSize: 10.8,
+                                          ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
-                          ),
-                          DataCell(
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Lihat Detail',
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
-                                    Icons.open_in_new_rounded,
-                                    size: 19,
-                                  ),
-                                  onPressed: () => onTap(order),
-                                ),
-                                IconButton(
-                                  tooltip: 'WhatsApp',
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
-                                    Icons.chat_outlined,
-                                    size: 19,
-                                    color: Color(0xFF15803D),
-                                  ),
-                                  onPressed: () => onWhatsApp(order),
-                                ),
-                                if (onDelete != null)
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Biaya',
+                              width: 112,
+                              alignment: Alignment.centerRight,
+                              cellBuilder: (ctx, order, _) {
+                                final cost = order.finalCost > 0
+                                    ? order.finalCost
+                                    : order.estimatedCost;
+                                return Text(
+                                  cost > 0 ? AppFormatters.rupiah(cost) : '-',
+                                  style: glass.bodyStyle(
+                                    color: glass.isDark
+                                        ? glass.textPrimary
+                                        : glass.primaryAccentDeep,
+                                    weight: FontWeight.w700,
+                                  ).copyWith(fontSize: 12.4),
+                                );
+                              },
+                            ),
+                            GlassTableColumn<ServiceOrder>(
+                              label: 'Aksi',
+                              width: isAdmin ? 96 : 64,
+                              alignment: Alignment.centerRight,
+                              cellBuilder: (ctx, order, _) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   IconButton(
-                                    tooltip: 'Hapus Servis (Admin)',
+                                    tooltip: 'WhatsApp',
                                     visualDensity: VisualDensity.compact,
                                     icon: Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 19,
-                                      color: cs.error,
+                                      Icons.chat_outlined,
+                                      size: 18,
+                                      color: glass.readableStatusTextColor(
+                                        const Color(0xFF15803D),
+                                      ),
                                     ),
-                                    onPressed: () => onDelete!(order),
+                                    onPressed: () => contactCustomerViaWhatsApp(
+                                      context,
+                                      order,
+                                    ),
                                   ),
-                              ],
+                                  if (isAdmin)
+                                    IconButton(
+                                      tooltip: 'Hapus Servis (Admin)',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: glass.isDark
+                                            ? const Color(0xFFFCA5A5)
+                                            : glass.danger,
+                                      ),
+                                      onPressed: () => _confirmAndDelete(order),
+                                    ),
+                                ],
+                              ),
                             ),
+                          ],
+                        ),
+                      )
+                    : filtered.isEmpty
+                        ? Padding(
+                            padding: EdgeInsets.all(hPad),
+                            child: GlassCard(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.build_circle_outlined,
+                                    size: 36,
+                                    color: glass.primaryAccent,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    orders.isEmpty
+                                        ? 'Belum ada data servis yang tercatat.'
+                                        : 'Tidak ada servis sesuai filter saat ini.',
+                                    textAlign: TextAlign.center,
+                                    style: glass.bodyStyle(
+                                      color: glass.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  GlassButton(
+                                    label: orders.isEmpty
+                                        ? 'Terima Servis Baru'
+                                        : 'Reset Filter',
+                                    onPressed: () {
+                                      if (orders.isEmpty) {
+                                        _openNewService();
+                                      } else {
+                                        _searchCtrl.clear();
+                                        ref
+                                            .read(serviceSearchQueryProvider
+                                                .notifier)
+                                            .state = '';
+                                        ref
+                                            .read(serviceListFilterProvider
+                                                .notifier)
+                                            .state = ServiceListFilter.semua;
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 152),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (_, idx) {
+                              final order = filtered[idx];
+                              return ServiceCard(
+                                order: order,
+                                onTap: () => _openDetail(order),
+                                onWhatsApp: () =>
+                                    contactCustomerViaWhatsApp(context, order),
+                                onDelete: isAdmin
+                                    ? () => _confirmAndDelete(order)
+                                    : null,
+                              );
+                            },
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
               ),
-            );
-          },
-        ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ListStatCard extends StatelessWidget {
+  const _ListStatCard({
+    required this.label,
+    required this.value,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = LiquidGlassTheme.of(context);
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: glass.captionStyle(weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: glass.statStyle(
+              color: glass.isDark ? glass.textPrimary : accent,
+            ),
+          ),
+        ],
       ),
     );
   }

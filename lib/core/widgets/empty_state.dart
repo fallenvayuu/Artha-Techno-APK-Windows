@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Tampilan kosong standar saat data belum tersedia.
+import '../theme/liquid_glass_theme.dart';
+
+/// Tampilan kosong standar (ikon + kalimat penjelas + satu tombol aksi opsional).
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -17,7 +19,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final glass = LiquidGlassTheme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -27,31 +29,28 @@ class EmptyState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+                color: glass.primaryAccent
+                    .withValues(alpha: glass.isDark ? 0.25 : 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
-                size: 40,
-                color: theme.colorScheme.primary,
+                size: 38,
+                color: glass.isDark ? glass.sheenStart : glass.primaryAccent,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: glass.subtitleStyle(weight: FontWeight.w700),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: glass.captionStyle(),
               ),
             ],
             if (action != null) ...[

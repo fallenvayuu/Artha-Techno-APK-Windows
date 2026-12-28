@@ -3,18 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/liquid_glass_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/glass/glass.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/printer_models.dart';
 import '../models/receipt_data.dart';
 import '../providers/printer_provider.dart';
 
 /// Halaman pengaturan & kontrol penuh printer thermal **Kassen DT-369**
-/// (USB Print Spooler, Bluetooth Virtual COM, Profil Media, Kalibrasi, Tes Cetak,
-/// Generator PDF 80 mm, dan Riwayat Gagal Cetak / Reprint).
+/// (Liquid Glass Biru Laut):
+/// - Dikelompokkan menjadi 3 tab: **USB**, **Bluetooth**, dan **Struk**.
+/// - Tombol **Simpan** dan **Tes Cetak** menempel rapi di bagian bawah.
 class PrinterSettingsPage extends ConsumerStatefulWidget {
   const PrinterSettingsPage({super.key});
 
@@ -23,7 +26,10 @@ class PrinterSettingsPage extends ConsumerStatefulWidget {
       _PrinterSettingsPageState();
 }
 
-class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
+class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
   final _usbNameCtrl = TextEditingController();
   final _comPortCtrl = TextEditingController();
   final _widthMmCtrl = TextEditingController();
@@ -40,7 +46,14 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
   bool _lastStatusSuccess = true;
 
   @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
+
+  @override
   void dispose() {
+    _tabController.dispose();
     _usbNameCtrl.dispose();
     _comPortCtrl.dispose();
     _widthMmCtrl.dispose();
@@ -180,8 +193,8 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
 
   Future<void> _onSensorModeChanged(MediaSensorMode next) async {
     final prev = ref.read(printerSettingsProvider).sensorMode;
-    final updated = _collectCurrentSettings(ref.read(printerSettingsProvider))
-        .copyWith(
+    final updated =
+        _collectCurrentSettings(ref.read(printerSettingsProvider)).copyWith(
       sensorMode: next,
       gapMm: next.defaultGapMm,
       gapOffsetMm: next.defaultOffsetMm,
@@ -230,8 +243,9 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
     final comAsync = ref.watch(bluetoothComPortsProvider);
     final failedList = ref.watch(failedPrintRecordsProvider);
     final service = ref.watch(kassenPrinterServiceProvider);
-    final cs = Theme.of(context).colorScheme;
+    final glass = LiquidGlassTheme.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+    final hPad = isWide ? glass.pagePaddingDesktop : glass.pagePaddingMobile;
 
     final liveWidthMm =
         (double.tryParse(_widthMmCtrl.text.replaceAll(',', '.')) ??
@@ -240,92 +254,92 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
     final liveWidthDots = PrinterSettings.mmToDots(liveWidthMm);
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Printer Kassen DT-369'),
+        title: Text('Printer Kassen DT-369', style: glass.titleStyle()),
         actions: [
-          IconButton(
-            tooltip: 'Pindai Ulang USB & COM Port',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _refreshDevices,
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
-              onPressed: _busy ? null : () => _saveSettings(),
-              icon: const Icon(Icons.save_rounded, size: 18),
-              label: const Text('Simpan'),
+            child: IconButton(
+              tooltip: 'Pindai Ulang USB & COM Port',
+              icon: Icon(Icons.refresh_rounded, color: glass.textPrimary),
+              onPressed: _refreshDevices,
             ),
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: isWide ? 980 : double.infinity),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              isWide ? 24 : 16,
-              12,
-              isWide ? 24 : 16,
-              64,
-            ),
-            children: [
-              if (!PlatformInfo.isWindows)
-                Card(
-                  color: Colors.amber.withValues(alpha: 0.14),
-                  child: const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline_rounded,
-                            color: AppTheme.warningColor),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Cetak langsung RAW TSPL (USB Spooler & Bluetooth COM) aktif di versi Windows (.exe). '
-                            'Di perangkat ini Anda tetap bisa mengatur template & membuat PDF Nota 80 mm.',
-                            style: TextStyle(fontSize: 12.5),
+      body: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!PlatformInfo.isWindows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GlassCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            color: glass.readableStatusTextColor(
+                              AppTheme.warningColor,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Cetak langsung RAW TSPL aktif di Windows (.exe). Di perangkat ini Anda tetap bisa mengatur template & membuat PDF Nota 80 mm.',
+                              style: glass.captionStyle(
+                                color: glass.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-              // Status antrean cetak & hasil operasi terakhir
-              ValueListenableBuilder<int>(
-                valueListenable: service.pendingJobsCount,
-                builder: (_, pending, __) {
-                  if (pending == 0 && _lastStatusMessage == null) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Card(
-                      color: (pending > 0
-                              ? cs.primary
-                              : (_lastStatusSuccess
-                                  ? AppTheme.successColor
-                                  : AppTheme.dangerColor))
-                          .withValues(alpha: 0.1),
-                      child: Padding(
+                // Status antrean cetak & hasil operasi terakhir
+                ValueListenableBuilder<int>(
+                  valueListenable: service.pendingJobsCount,
+                  builder: (_, pending, __) {
+                    if (pending == 0 && _lastStatusMessage == null) {
+                      return const SizedBox.shrink();
+                    }
+                    final statusColor = pending > 0
+                        ? glass.primaryAccent
+                        : (_lastStatusSuccess
+                            ? AppTheme.successColor
+                            : glass.danger);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GlassCard(
                         padding: const EdgeInsets.all(12),
+                        overrideColor: statusColor.withValues(
+                          alpha: glass.isDark ? 0.24 : 0.10,
+                        ),
+                        borderColor: statusColor.withValues(alpha: 0.35),
+                        showShadow: false,
                         child: Row(
                           children: [
                             if (pending > 0)
                               const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             else
                               Icon(
                                 _lastStatusSuccess
                                     ? Icons.check_circle_rounded
                                     : Icons.error_outline_rounded,
-                                color: _lastStatusSuccess
-                                    ? AppTheme.successColor
-                                    : AppTheme.dangerColor,
+                                color:
+                                    glass.readableStatusTextColor(statusColor),
                               ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -333,591 +347,645 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
                                 pending > 0
                                     ? 'Antrean cetak berjalan ($pending job menunggu)...'
                                     : (_lastStatusMessage ?? ''),
-                                style: const TextStyle(
-                                  fontSize: 12.8,
-                                  fontWeight: FontWeight.w600,
+                                style: glass.captionStyle(
+                                  color: glass.textPrimary,
+                                  weight: FontWeight.w700,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
+                    );
+                  },
+                ),
+
+                // 3 Tab sesuai PRD: USB, Bluetooth, Struk
+                GlassCard(
+                  padding: const EdgeInsets.all(4),
+                  radius: 16,
+                  showShadow: false,
+                  child: TabBar(
+                    controller: _tabController,
+                    dividerColor: Colors.transparent,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: glass.textSecondary,
+                    labelStyle: glass.bodyStyle(weight: FontWeight.w700),
+                    indicator: BoxDecoration(
+                      gradient: glass.primaryGradient,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  );
-                },
-              ),
-
-              // 1. Koneksi Ganda
-              const _SectionLabel(title: '1. Koneksi Ganda (USB & Bluetooth)'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Mode Koneksi',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                    tabs: [
+                      const Tab(
+                        icon: Icon(Icons.usb_rounded, size: 17),
+                        text: 'USB',
+                        height: 44,
+                        iconMargin: EdgeInsets.only(bottom: 2),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: PrintMode.values.map((m) {
-                          return ChoiceChip(
-                            label: Text(m.label),
-                            selected: settings.printMode == m,
-                            onSelected: (_) {
-                              ref
-                                  .read(printerSettingsProvider.notifier)
-                                  .update(settings.copyWith(printMode: m));
-                            },
-                          );
-                        }).toList(),
+                      const Tab(
+                        icon: Icon(Icons.bluetooth_rounded, size: 17),
+                        text: 'Bluetooth',
+                        height: 44,
+                        iconMargin: EdgeInsets.only(bottom: 2),
                       ),
-                      const SizedBox(height: 16),
+                      Tab(
+                        icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                        text: failedList.isEmpty
+                            ? 'Struk'
+                            : 'Struk (${failedList.length})',
+                        height: 44,
+                        iconMargin: const EdgeInsets.only(bottom: 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
 
-                      // USB Section
-                      Row(
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // TAB 1: USB & Mode Koneksi
+                ListView(
+                  padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
+                  children: [
+                    GlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.usb_rounded, size: 19),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Jalur USB (Windows Print Spooler / RAW)',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: _refreshDevices,
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Scan USB'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      usbAsync.when(
-                        loading: () => const LinearProgressIndicator(),
-                        error: (e, _) => Text('Gagal scan USB: $e'),
-                        data: (printers) {
-                          if (printers.isEmpty) {
-                            return Text(
-                              PlatformInfo.isWindows
-                                  ? 'Tidak ada printer Windows terdeteksi. Pastikan driver Kassen DT-369 terpasang.'
-                                  : 'Scan USB aktif di Windows.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            );
-                          }
-                          return Wrap(
+                          Text('Mode Koneksi', style: glass.subtitleStyle()),
+                          const SizedBox(height: 10),
+                          Wrap(
                             spacing: 8,
-                            runSpacing: 6,
-                            children: printers.map((p) {
-                              final selected = _usbNameCtrl.text
-                                      .trim()
-                                      .toLowerCase() ==
-                                  p.name.toLowerCase();
-                              return ActionChip(
-                                avatar: Icon(
-                                  p.isReady
-                                      ? Icons.print_rounded
-                                      : Icons.print_disabled_rounded,
-                                  size: 16,
-                                  color: p.isReady
-                                      ? AppTheme.successColor
-                                      : AppTheme.dangerColor,
-                                ),
-                                label: Text(
-                                  '${p.name} (${p.portName} • ${p.statusLabel})',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected
-                                        ? FontWeight.w800
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  setState(() => _usbNameCtrl.text = p.name);
-                                },
-                              );
-                            }).toList(),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _usbNameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Printer USB Utama',
-                          hintText: 'Kassen DT-369',
-                          helperText:
-                              'Prefix matching otomatis cocok bila berubah jadi "Kassen DT-369 (Copy 1)"',
-                        ),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Auto-match awalan nama driver (Kassen DT-369*)',
-                        ),
-                        value: settings.usbPrefixMatch,
-                        onChanged: (v) {
-                          ref
-                              .read(printerSettingsProvider.notifier)
-                              .update(settings.copyWith(usbPrefixMatch: v));
-                        },
-                      ),
-
-                      const Divider(height: 24),
-
-                      // Bluetooth COM Section
-                      Row(
-                        children: [
-                          const Icon(Icons.bluetooth_rounded, size: 19),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Jalur Bluetooth (Outgoing Virtual COM Port)',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: _refreshDevices,
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Scan COM'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      comAsync.when(
-                        loading: () => const LinearProgressIndicator(),
-                        error: (e, _) => Text('Gagal scan COM: $e'),
-                        data: (ports) {
-                          if (ports.isEmpty) {
-                            return Text(
-                              PlatformInfo.isWindows
-                                  ? 'Belum ada port COM aktif. Lakukan pairing Bluetooth Kassen DT-369 di Windows Settings (PIN 0000/1234).'
-                                  : 'Scan COM aktif di Windows.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            );
-                          }
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: ports.map((c) {
-                              final selected = _comPortCtrl.text
-                                      .trim()
-                                      .toUpperCase() ==
-                                  c.portName;
-                              return ActionChip(
-                                avatar: Icon(
-                                  c.isLikelyBluetooth
-                                      ? Icons.bluetooth_connected_rounded
-                                      : Icons.cable_rounded,
-                                  size: 16,
-                                  color: c.isLikelyBluetooth
-                                      ? cs.primary
-                                      : cs.onSurfaceVariant,
-                                ),
-                                label: Text(
-                                  c.displayLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected
-                                        ? FontWeight.w800
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  setState(
-                                      () => _comPortCtrl.text = c.portName);
-                                },
-                              );
-                            }).toList(),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: TextField(
-                              controller: _comPortCtrl,
-                              textCapitalization: TextCapitalization.characters,
-                              decoration: const InputDecoration(
-                                labelText: 'Port COM Bluetooth',
-                                hintText: 'Contoh: COM4',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<int>(
-                              key: ValueKey('baud_${settings.bluetoothBaudRate}'),
-                              initialValue: settings.bluetoothBaudRate,
-                              decoration:
-                                  const InputDecoration(labelText: 'Baud Rate'),
-                              items: const [9600, 19200, 38400, 115200]
-                                  .map(
-                                    (b) => DropdownMenuItem(
-                                      value: b,
-                                      child: Text('$b'),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) {
+                            runSpacing: 8,
+                            children: PrintMode.values.map((m) {
+                              return GlassStatusChip(
+                                label: m.label,
+                                selected: settings.printMode == m,
+                                onTap: () {
                                   ref
                                       .read(printerSettingsProvider.notifier)
-                                      .update(settings.copyWith(
-                                          bluetoothBaudRate: v));
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 2. Media & Kalibrasi
-              const _SectionLabel(
-                  title: '2. Profil Media & Kalibrasi Sensor (203 DPI)'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Jenis Sensor Media',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: MediaSensorMode.values.map((mode) {
-                          return ChoiceChip(
-                            label: Text(
-                              '${mode.label} (${mode.tsplGapLabel})',
-                            ),
-                            selected: settings.sensorMode == mode,
-                            onSelected: (_) => _onSensorModeChanged(mode),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _widthMmCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.,]'),
-                                ),
-                              ],
-                              onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
-                                labelText: 'Lebar Area Cetak (mm)',
-                                helperText:
-                                    'Maks 78 mm • $liveWidthDots dots (8 dots/mm)',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: _heightMmCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Tinggi Label (mm)',
-                                helperText:
-                                    'Otomatis dinamis pada mode Continuous',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: _gapMmCtrl,
-                              enabled:
-                                  settings.sensorMode == MediaSensorMode.gapLabel,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Gap Stiker (mm)',
-                                helperText: 'Default 2 mm (Gap/Label)',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Kirim kalibrasi otomatis saat ganti profil media',
-                        ),
-                        value: settings.autoCalibrateOnMediaChange,
-                        onChanged: (v) {
-                          ref.read(printerSettingsProvider.notifier).update(
-                                settings.copyWith(
-                                  autoCalibrateOnMediaChange: v,
-                                ),
+                                      .update(settings.copyWith(printMode: m));
+                                },
                               );
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.tonalIcon(
-                            onPressed: _busy
-                                ? null
-                                : () => _runCalibration(useAutoDetect: false),
-                            icon: const Icon(Icons.straighten_rounded, size: 18),
-                            label: const Text('Kalibrasi (GAPDETECT)'),
+                            }).toList(),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _runCalibration(useAutoDetect: true),
-                            icon: const Icon(Icons.tune_rounded, size: 18),
-                            label: const Text('Kalibrasi (AUTODETECT)'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 3. Identitas Toko & Nota
-              const _SectionLabel(title: '3. Header Toko & Template Nota'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _storeNameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Toko',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _storeAddressCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Alamat Lengkap Toko',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _storePhoneCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Telp / WhatsApp Toko',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _footerNoteCtrl,
-                        minLines: 2,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Pesan Footer Nota',
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 4. Tes Cetak & PDF 80 mm
-              const _SectionLabel(
-                  title: '4. Tes Cetak Silent & Bukti Nota PDF 80 mm'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: _busy ? null : _runTestPrint,
-                        icon: const Icon(Icons.print_rounded),
-                        label: const Text('Tes Cetak (RAW TSPL)'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _exportSamplePdf,
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
-                        label: const Text('Simpan / Preview PDF 80 mm'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 5. Riwayat Gagal Cetak (Reprint)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _SectionLabel(
-                    title:
-                        '5. Riwayat Gagal Cetak (${failedList.length}) — Reprint',
-                  ),
-                  if (failedList.isNotEmpty)
-                    TextButton(
-                      onPressed: () async {
-                        final ok = await showConfirmDialog(
-                          context,
-                          title: 'Hapus Semua Riwayat?',
-                          message:
-                              'Semua data gagal cetak akan dihapus dari daftar.',
-                          confirmLabel: 'Hapus Semua',
-                          destructive: true,
-                        );
-                        if (ok) {
-                          await ref
-                              .read(failedPrintRecordsProvider.notifier)
-                              .clearAll();
-                        }
-                      },
-                      child: const Text('Hapus Semua'),
-                    ),
-                ],
-              ),
-              if (failedList.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text(
-                      'Tidak ada transaksi gagal cetak. Semua cetakan berhasil atau belum ada antrean gagal.',
-                    ),
-                  ),
-                )
-              else
-                Card(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < failedList.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFFEE2E2),
-                            child: Icon(
-                              Icons.print_disabled_rounded,
-                              color: AppTheme.dangerColor,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(
+                              height: 1,
+                              color: glass.subtleDividerColor,
                             ),
                           ),
-                          title: Text(
-                            '${failedList[i].receipt.invoiceNumber} • ${failedList[i].receipt.customerName}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            '${AppFormatters.dateTime(failedList[i].failedAt)} • Percobaan: ${failedList[i].retryCount + 1}\n'
-                            '${failedList[i].errorMessage}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          isThreeLine: true,
-                          trailing: Wrap(
-                            spacing: 4,
+                          Row(
                             children: [
-                              IconButton(
-                                tooltip: 'Cetak Ulang (Reprint)',
-                                icon: Icon(
-                                  Icons.refresh_rounded,
-                                  color: cs.primary,
-                                ),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _reprintRecord(failedList[i]),
+                              Icon(Icons.usb_rounded,
+                                  size: 19, color: glass.sheenEnd),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Jalur USB (Windows Print Spooler)',
+                                style: glass.bodyStyle(weight: FontWeight.w700),
                               ),
-                              IconButton(
-                                tooltip: 'Simpan PDF 80 mm',
-                                icon: const Icon(
-                                    Icons.picture_as_pdf_outlined),
-                                onPressed: _busy
-                                    ? null
-                                    : () async {
-                                        final path = await ref
-                                            .read(kassenPrinterServiceProvider)
-                                            .saveOrShareReceiptPdf(
-                                              failedList[i].receipt,
-                                            );
-                                        if (mounted &&
-                                            PlatformInfo.isWindows &&
-                                            path != null) {
-                                          showAppSnackBar(
-                                            context,
-                                            'PDF tersimpan di: $path',
-                                          );
-                                        }
-                                      },
-                              ),
-                              IconButton(
-                                tooltip: 'Hapus',
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: cs.error,
-                                ),
-                                onPressed: () => ref
-                                    .read(failedPrintRecordsProvider.notifier)
-                                    .remove(failedList[i].id),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: _refreshDevices,
+                                icon:
+                                    const Icon(Icons.refresh_rounded, size: 16),
+                                label: const Text('Scan USB'),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 6),
+                          usbAsync.when(
+                            loading: () => const LinearProgressIndicator(),
+                            error: (e, _) => Text('Gagal scan USB: $e'),
+                            data: (printers) {
+                              if (printers.isEmpty) {
+                                return Text(
+                                  PlatformInfo.isWindows
+                                      ? 'Tidak ada printer Windows terdeteksi. Pastikan driver Kassen DT-369 terpasang.'
+                                      : 'Scan USB aktif di Windows.',
+                                  style: glass.captionStyle(),
+                                );
+                              }
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: printers.map((p) {
+                                  final selected = _usbNameCtrl.text
+                                          .trim()
+                                          .toLowerCase() ==
+                                      p.name.toLowerCase();
+                                  return GlassStatusChip.status(
+                                    label:
+                                        '${p.name} (${p.portName} • ${p.statusLabel})',
+                                    color: p.isReady
+                                        ? AppTheme.successColor
+                                        : glass.danger,
+                                    selected: selected,
+                                    icon: p.isReady
+                                        ? Icons.print_rounded
+                                        : Icons.print_disabled_rounded,
+                                    onTap: () {
+                                      setState(
+                                        () => _usbNameCtrl.text = p.name,
+                                      );
+                                    },
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          GlassInput(
+                            controller: _usbNameCtrl,
+                            labelText: 'Nama Printer USB Utama',
+                            hintText: 'Kassen DT-369',
+                            prefixIcon: Icons.print_outlined,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Prefix matching otomatis cocok bila berubah jadi "Kassen DT-369 (Copy 1)"',
+                            style: glass.captionStyle(),
+                          ),
+                          const SizedBox(height: 6),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Auto-match awalan nama driver (Kassen DT-369*)',
+                              style: glass.bodyStyle(weight: FontWeight.w500),
+                            ),
+                            value: settings.usbPrefixMatch,
+                            onChanged: (v) {
+                              ref
+                                  .read(printerSettingsProvider.notifier)
+                                  .update(settings.copyWith(usbPrefixMatch: v));
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                // TAB 2: Bluetooth Virtual COM
+                ListView(
+                  padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
+                  children: [
+                    GlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.bluetooth_rounded,
+                                  size: 19, color: glass.sheenEnd),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Jalur Bluetooth (Outgoing Virtual COM)',
+                                  style:
+                                      glass.bodyStyle(weight: FontWeight.w700),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _refreshDevices,
+                                icon:
+                                    const Icon(Icons.refresh_rounded, size: 16),
+                                label: const Text('Scan COM'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          comAsync.when(
+                            loading: () => const LinearProgressIndicator(),
+                            error: (e, _) => Text('Gagal scan COM: $e'),
+                            data: (ports) {
+                              if (ports.isEmpty) {
+                                return Text(
+                                  PlatformInfo.isWindows
+                                      ? 'Belum ada port COM aktif. Lakukan pairing Bluetooth Kassen DT-369 di Windows Settings (PIN 0000/1234).'
+                                      : 'Scan COM aktif di Windows.',
+                                  style: glass.captionStyle(),
+                                );
+                              }
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: ports.map((c) {
+                                  final selected = _comPortCtrl.text
+                                          .trim()
+                                          .toUpperCase() ==
+                                      c.portName;
+                                  return GlassStatusChip(
+                                    label: c.displayLabel,
+                                    selected: selected,
+                                    icon: c.isLikelyBluetooth
+                                        ? Icons.bluetooth_connected_rounded
+                                        : Icons.cable_rounded,
+                                    onTap: () {
+                                      setState(
+                                        () => _comPortCtrl.text = c.portName,
+                                      );
+                                    },
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: GlassInput(
+                                  controller: _comPortCtrl,
+                                  labelText: 'Port COM Bluetooth',
+                                  hintText: 'Contoh: COM4',
+                                  prefixIcon: Icons.settings_input_component_rounded,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Baud Rate',
+                                      style: glass.captionStyle(
+                                        weight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    DropdownButtonFormField<int>(
+                                      key: ValueKey(
+                                        'baud_${settings.bluetoothBaudRate}',
+                                      ),
+                                      initialValue: settings.bluetoothBaudRate,
+                                      items: const [9600, 19200, 38400, 115200]
+                                          .map(
+                                            (b) => DropdownMenuItem(
+                                              value: b,
+                                              child: Text('$b'),
+                                            ),
+                                          )
+                                          .toList(),
+                                      onChanged: (v) {
+                                        if (v != null) {
+                                          ref
+                                              .read(printerSettingsProvider
+                                                  .notifier)
+                                              .update(
+                                                settings.copyWith(
+                                                  bluetoothBaudRate: v,
+                                                ),
+                                              );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                // TAB 3: Struk, Media, Kalibrasi, PDF 80 mm & Reprint
+                ListView(
+                  padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
+                  children: [
+                    GlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Profil Media & Kalibrasi Sensor (203 DPI)',
+                            style: glass.subtitleStyle(),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: MediaSensorMode.values.map((mode) {
+                              return GlassStatusChip(
+                                label: '${mode.label} (${mode.tsplGapLabel})',
+                                selected: settings.sensorMode == mode,
+                                onTap: () => _onSensorModeChanged(mode),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: GlassInput(
+                                  controller: _widthMmCtrl,
+                                  labelText: 'Lebar (mm) • $liveWidthDots dots',
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                      RegExp(r'[0-9.,]'),
+                                    ),
+                                  ],
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: GlassInput(
+                                  controller: _heightMmCtrl,
+                                  labelText: 'Tinggi Label (mm)',
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: GlassInput(
+                                  controller: _gapMmCtrl,
+                                  enabled: settings.sensorMode ==
+                                      MediaSensorMode.gapLabel,
+                                  labelText: 'Gap Stiker (mm)',
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Kirim kalibrasi otomatis saat ganti profil media',
+                              style: glass.bodyStyle(weight: FontWeight.w500),
+                            ),
+                            value: settings.autoCalibrateOnMediaChange,
+                            onChanged: (v) {
+                              ref
+                                  .read(printerSettingsProvider.notifier)
+                                  .update(
+                                    settings.copyWith(
+                                      autoCalibrateOnMediaChange: v,
+                                    ),
+                                  );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              GlassButton(
+                                label: 'Kalibrasi GAPDETECT',
+                                variant: GlassButtonVariant.secondary,
+                                icon: Icons.straighten_rounded,
+                                height: 40,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _runCalibration(
+                                          useAutoDetect: false,
+                                        ),
+                              ),
+                              GlassButton(
+                                label: 'Kalibrasi AUTODETECT',
+                                variant: GlassButtonVariant.secondary,
+                                icon: Icons.tune_rounded,
+                                height: 40,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _runCalibration(
+                                          useAutoDetect: true,
+                                        ),
+                              ),
+                              GlassButton(
+                                label: 'Preview PDF 80 mm',
+                                variant: GlassButtonVariant.secondary,
+                                icon: Icons.picture_as_pdf_outlined,
+                                height: 40,
+                                onPressed: _busy ? null : _exportSamplePdf,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    GlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Header Toko & Template Nota',
+                            style: glass.subtitleStyle(),
+                          ),
+                          const SizedBox(height: 12),
+                          GlassInput(
+                            controller: _storeNameCtrl,
+                            labelText: 'Nama Toko',
+                          ),
+                          const SizedBox(height: 10),
+                          GlassInput(
+                            controller: _storeAddressCtrl,
+                            labelText: 'Alamat Lengkap Toko',
+                          ),
+                          const SizedBox(height: 10),
+                          GlassInput(
+                            controller: _storePhoneCtrl,
+                            labelText: 'Telp / WhatsApp Toko',
+                          ),
+                          const SizedBox(height: 10),
+                          GlassInput(
+                            controller: _footerNoteCtrl,
+                            labelText: 'Pesan Footer Nota',
+                            maxLines: 3,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Riwayat Gagal Cetak (${failedList.length}) — Reprint',
+                          style: glass.subtitleStyle(),
                         ),
+                        if (failedList.isNotEmpty)
+                          TextButton(
+                            onPressed: () async {
+                              final ok = await showConfirmDialog(
+                                context,
+                                title: 'Hapus Semua Riwayat?',
+                                message:
+                                    'Semua data gagal cetak akan dihapus dari daftar.',
+                                confirmLabel: 'Hapus Semua',
+                                destructive: true,
+                              );
+                              if (ok) {
+                                await ref
+                                    .read(failedPrintRecordsProvider.notifier)
+                                    .clearAll();
+                              }
+                            },
+                            child: const Text('Hapus Semua'),
+                          ),
                       ],
-                    ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (failedList.isEmpty)
+                      GlassCard(
+                        child: Text(
+                          'Tidak ada transaksi gagal cetak. Semua cetakan berhasil atau belum ada antrean gagal.',
+                          style: glass.captionStyle(),
+                        ),
+                      )
+                    else
+                      GlassCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < failedList.length; i++) ...[
+                              if (i > 0)
+                                Divider(
+                                  height: 1,
+                                  color: glass.subtleDividerColor,
+                                ),
+                              ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor:
+                                      glass.danger.withValues(alpha: 0.14),
+                                  child: Icon(
+                                    Icons.print_disabled_rounded,
+                                    color: glass.readableStatusTextColor(
+                                      glass.danger,
+                                    ),
+                                  ),
+                                ),
+                                title: Text(
+                                  '${failedList[i].receipt.invoiceNumber} • ${failedList[i].receipt.customerName}',
+                                  style: glass.bodyStyle(
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${AppFormatters.dateTime(failedList[i].failedAt)} • Percobaan: ${failedList[i].retryCount + 1}\n'
+                                  '${failedList[i].errorMessage}',
+                                  style: glass.captionStyle(),
+                                ),
+                                isThreeLine: true,
+                                trailing: Wrap(
+                                  spacing: 4,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Cetak Ulang (Reprint)',
+                                      icon: Icon(
+                                        Icons.refresh_rounded,
+                                        color: glass.primaryAccent,
+                                      ),
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _reprintRecord(failedList[i]),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Simpan PDF 80 mm',
+                                      icon: const Icon(
+                                        Icons.picture_as_pdf_outlined,
+                                      ),
+                                      onPressed: _busy
+                                          ? null
+                                          : () async {
+                                              final path = await ref
+                                                  .read(
+                                                    kassenPrinterServiceProvider,
+                                                  )
+                                                  .saveOrShareReceiptPdf(
+                                                    failedList[i].receipt,
+                                                  );
+                                              if (mounted &&
+                                                  PlatformInfo.isWindows &&
+                                                  path != null) {
+                                                showAppSnackBar(
+                                                  context,
+                                                  'PDF tersimpan di: $path',
+                                                );
+                                              }
+                                            },
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Hapus',
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: glass.danger,
+                                      ),
+                                      onPressed: () => ref
+                                          .read(
+                                            failedPrintRecordsProvider.notifier,
+                                          )
+                                          .remove(failedList[i].id),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Tombol Simpan & Tes Cetak menempel di bawah sesuai PRD
+          Container(
+            padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 16),
+            decoration: BoxDecoration(
+              color: glass.fillFor(LiquidGlassTier.dense),
+              border: Border(
+                top: BorderSide(color: glass.glassBorderColor, width: 1),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GlassButton(
+                    label: 'Simpan',
+                    icon: Icons.save_rounded,
+                    isLoading: _busy,
+                    expand: true,
+                    onPressed: _busy ? null : () => _saveSettings(),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 2),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GlassButton(
+                    label: 'Tes Cetak',
+                    variant: GlassButtonVariant.secondary,
+                    icon: Icons.print_rounded,
+                    expand: true,
+                    onPressed: _busy ? null : _runTestPrint,
+                  ),
+                ),
+              ],
             ),
+          ),
+        ],
       ),
     );
   }
