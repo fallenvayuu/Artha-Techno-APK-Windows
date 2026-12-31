@@ -1,6 +1,6 @@
 ; Inno Setup Script untuk CV Artha Techno — Aplikasi Proses Servis & Alarm (Windows)
 #define MyAppName "CV Artha Techno"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "CV Artha Techno"
 #define MyAppExeName "cv_artha_techno_stok.exe"
 #define MySourceDir "..\build\windows\x64\runner\Release"

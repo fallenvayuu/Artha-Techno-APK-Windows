@@ -21,6 +21,7 @@ import '../../../core/widgets/update_banner.dart';
 import '../../archive/presentation/legacy_archive_page.dart';
 import '../../archive/presentation/widgets/import_mysql_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../dot_matrix/presentation/dot_matrix_settings_page.dart';
 import '../../printer/presentation/printer_settings_page.dart';
 import '../../reports/presentation/reports_page.dart';
 import '../../services/presentation/widgets/tone_picker_sheet.dart';
@@ -304,6 +305,31 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             GlassTransitions.detailRoute(
                               context,
                               const PrinterSettingsPage(),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    Divider(height: 1, color: glass.subtleDividerColor),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: Text(
+                        'Printer Nota (Epson LX-300+II)',
+                        style: glass.bodyStyle(weight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Dot matrix ESC/P rangkap, logo 1-bit, tanpa HPP/Laba',
+                        style: glass.captionStyle(),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        if (isWide) {
+                          ref.read(navIndexProvider.notifier).state = 7;
+                        } else {
+                          Navigator.of(context).push(
+                            GlassTransitions.detailRoute(
+                              context,
+                              const DotMatrixSettingsPage(),
                             ),
                           );
                         }
@@ -739,7 +765,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         style: glass.bodyStyle(weight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        'Versi terpasang: v${ref.watch(installedVersionProvider).valueOrNull ?? '1.5.0'} • GitHub Releases',
+                        'Versi terpasang: v${ref.watch(installedVersionProvider).valueOrNull ?? '1.6.0'} • GitHub Releases',
                         style: glass.captionStyle(),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded),
@@ -767,7 +793,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       subtitle: Text(
                         PlatformInfo.isWindows
-                            ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.5.0'})\n'
+                            ? 'Versi Windows Desktop (v${ref.watch(installedVersionProvider).valueOrNull ?? '1.6.0'})\n'
                                 'Sinkronisasi: Cloud Firestore REST API v1 • Database lokal SQLite (Drift) tetap aman.'
                             : 'Tracking Proses Servis & Alarm Otomatis\nDatabase SQLite (Drift) + Firebase Cloud Sync • Rupiah (IDR)',
                         style: glass.captionStyle(),

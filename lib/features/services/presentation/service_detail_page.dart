@@ -13,6 +13,7 @@ import '../../../core/utils/service_alarm_helper.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../dot_matrix/presentation/widgets/dot_matrix_print_dialog.dart';
 import '../../printer/presentation/widgets/print_receipt_dialog.dart';
 import '../providers/services_provider.dart';
 import 'service_form_page.dart';
@@ -639,10 +640,38 @@ class _ServiceDetailBody extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Cetak Nota / PDF 80 mm',
+          PopupMenuButton<String>(
+            tooltip: 'Cetak Nota',
             icon: const Icon(Icons.print_outlined),
-            onPressed: () => showPrintReceiptDialog(context, order: order),
+            onSelected: (choice) {
+              if (choice == 'lx300') {
+                showDotMatrixPrintDialog(context, order: order);
+              } else {
+                showPrintReceiptDialog(context, order: order);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'lx300',
+                child: Row(
+                  children: [
+                    Icon(Icons.receipt_long_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('Nota Dot Matrix (Epson LX-300+II)'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'kassen',
+                child: Row(
+                  children: [
+                    Icon(Icons.print_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('Struk Thermal (Kassen DT-369 / 80mm)'),
+                  ],
+                ),
+              ),
+            ],
           ),
           IconButton(
             tooltip: 'Edit Data Servis',

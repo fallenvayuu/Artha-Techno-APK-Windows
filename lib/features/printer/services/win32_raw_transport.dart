@@ -389,11 +389,13 @@ class Win32RawTransport {
     }
   }
 
-  /// Mengirim payload RAW TSPL langsung ke Windows Print Spooler (`winspool.drv`).
+  /// Mengirim payload RAW (TSPL atau ESC/P) langsung ke Windows Print Spooler (`winspool.drv`).
+  /// Jika [chunkSize] > 0 (mis. 4096 byte untuk buffer Epson LX-300+II), data dikirim bertahap.
   void sendRawToUsbPrinter({
     required String printerName,
     required Uint8List bytes,
     String documentName = 'CV Artha Techno Receipt',
+    int chunkSize = 0,
   }) {
     if (!PlatformInfo.isWindowsRuntime) {
       throw const PrinterTransportException(
@@ -474,13 +476,31 @@ class Win32RawTransport {
       pageStarted = true;
 
       dataPtr.asTypedList(bytes.length).setAll(0, bytes);
-      if (writePrinter(hPrinter, dataPtr, bytes.length, writtenPtr) == 0 ||
-          writtenPtr.value < bytes.length) {
-        final code = getLastError();
-        throw PrinterTransportException(
-          'Gagal menulis seluruh byte ke "$printerName" (${writtenPtr.value}/${bytes.length}, error $code).',
-          errorCode: code,
-        );
+      if (chunkSize > 0 && bytes.length > chunkSize) {
+        var offset = 0;
+        while (offset < bytes.length) {
+          final remaining = bytes.length - offset;
+          final toWrite = remaining > chunkSize ? chunkSize : remaining;
+          final slicePtr = dataPtr + offset;
+          if (writePrinter(hPrinter, slicePtr, toWrite, writtenPtr) == 0 ||
+              writtenPtr.value < toWrite) {
+            final code = getLastError();
+            throw PrinterTransportException(
+              'Gagal menulis chunk ke "$printerName" ($offset + ${writtenPtr.value}/${bytes.length}, error $code).',
+              errorCode: code,
+            );
+          }
+          offset += toWrite;
+        }
+      } else {
+        if (writePrinter(hPrinter, dataPtr, bytes.length, writtenPtr) == 0 ||
+            writtenPtr.value < bytes.length) {
+          final code = getLastError();
+          throw PrinterTransportException(
+            'Gagal menulis seluruh byte ke "$printerName" (${writtenPtr.value}/${bytes.length}, error $code).',
+            errorCode: code,
+          );
+        }
       }
     } finally {
       if (pageStarted && hPrinter != 0) {
@@ -594,12 +614,120 @@ class Win32RawTransport {
     }
   }
 
-  /// Mengirim payload RAW TSPL ke Outgoing Virtual COM Port Bluetooth (`\\.\COMx`)
+  /// Mengirim payload RAW ke port paralel langsung (`\\.\LPT1`, `LPT2`, dll.)
+  /// secara bertahap (default chunk 4 KB) dengan `CloseHandle` di `finally`.
+  void sendRawToParallelPort({
+    required String portName,
+    required Uint8List bytes,
+    int chunkSize = 4096,
+    int timeoutMs = 5000,
+  }) {
+    if (!PlatformInfo.isWindowsRuntime) {
+      throw const PrinterTransportException(
+        'Cetak langsung Parallel LPT hanya tersedia di Windows.',
+      );
+    }
+
+    final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
+    final createFile = kernel32
+        .lookup<ffi.NativeFunction<_CreateFileWNative>>('CreateFileW')
+        .asFunction<_CreateFileWDart>();
+    final setCommTimeouts = kernel32
+        .lookup<ffi.NativeFunction<_SetCommTimeoutsNative>>('SetCommTimeouts')
+        .asFunction<_SetCommTimeoutsDart>();
+    final writeFile = kernel32
+        .lookup<ffi.NativeFunction<_WriteFileNative>>('WriteFile')
+        .asFunction<_WriteFileDart>();
+    final closeHandle = kernel32
+        .lookup<ffi.NativeFunction<_CloseHandleNative>>('CloseHandle')
+        .asFunction<_CloseHandleDart>();
+    final getLastError = kernel32
+        .lookup<ffi.NativeFunction<_GetLastErrorNative>>('GetLastError')
+        .asFunction<_GetLastErrorDart>();
+
+    final cleanPort = portName.trim().toUpperCase().replaceAll(':', '');
+    final canonical =
+        cleanPort.startsWith(r'\\.\') ? cleanPort : '\\\\.\\$cleanPort';
+    final pathPtr = canonical.toNativeUtf16();
+    final timeoutsPtr = calloc<_CommTimeouts>();
+    final dataPtr = calloc<ffi.Uint8>(bytes.length);
+    final writtenPtr = calloc<ffi.Uint32>();
+    var handle = _invalidHandleValue;
+
+    try {
+      handle = createFile(
+        pathPtr,
+        _genericWrite,
+        0,
+        ffi.nullptr,
+        _openExisting,
+        0,
+        0,
+      );
+      if (handle == _invalidHandleValue || handle == 0) {
+        final code = getLastError();
+        throw PrinterTransportException(
+          code == _errorAccessDenied
+              ? 'Port $cleanPort sedang digunakan (Access Denied / error 5).'
+              : 'Gagal membuka port paralel $cleanPort (Win32 error $code).',
+          errorCode: code,
+          isAccessDenied: code == _errorAccessDenied,
+        );
+      }
+
+      timeoutsPtr.ref
+        ..readIntervalTimeout = 0
+        ..readTotalTimeoutMultiplier = 0
+        ..readTotalTimeoutConstant = 0
+        ..writeTotalTimeoutMultiplier = 0
+        ..writeTotalTimeoutConstant = timeoutMs;
+      setCommTimeouts(handle, timeoutsPtr);
+
+      dataPtr.asTypedList(bytes.length).setAll(0, bytes);
+      var offset = 0;
+      final step = chunkSize > 0 ? chunkSize : bytes.length;
+      while (offset < bytes.length) {
+        final remaining = bytes.length - offset;
+        final toWrite = remaining > step ? step : remaining;
+        final ok = writeFile(
+          handle,
+          dataPtr + offset,
+          toWrite,
+          writtenPtr,
+          ffi.nullptr,
+        );
+        if (ok == 0 || writtenPtr.value < toWrite) {
+          final code = getLastError();
+          throw PrinterTransportException(
+            'Gagal menulis ke port paralel $cleanPort ($offset + ${writtenPtr.value}/${bytes.length}, error $code).',
+            errorCode: code,
+            isTimeout: code == _errorSemTimeout || writtenPtr.value < toWrite,
+          );
+        }
+        offset += toWrite;
+      }
+    } finally {
+      if (handle != _invalidHandleValue && handle != 0) {
+        closeHandle(handle);
+      }
+      calloc.free(writtenPtr);
+      calloc.free(dataPtr);
+      calloc.free(timeoutsPtr);
+      calloc.free(pathPtr);
+    }
+  }
+
+  /// Mengirim payload RAW (TSPL atau ESC/P) ke Outgoing Virtual COM Port (`\\.\COMx`)
   /// dengan batas timeout koneksi/tulis & pembersihan handle (`CloseHandle`) di `finally`.
   void sendRawToComPort({
     required String portName,
     required Uint8List bytes,
     int baudRate = 9600,
+    int dataBits = 8,
+    int parity = 0, // 0=NONE, 1=ODD, 2=EVEN
+    int stopBits = 0, // 0=1 stop bit, 2=2 stop bits
+    String flowControl = 'none', // none | xon_xoff | dtr
+    int chunkSize = 0,
     int timeoutMs = 2000,
   }) {
     if (!PlatformInfo.isWindowsRuntime) {
@@ -671,12 +799,20 @@ class Win32RawTransport {
 
       dcbPtr.ref.dcbLength = ffi.sizeOf<_Dcb>();
       if (getCommState(handle, dcbPtr) != 0) {
+        // fBinary (bit 0) selalu 1; fOutX (bit 8) & fInX (bit 9) untuk XON/XOFF;
+        // fDtrControl=ENABLE (bit 4) untuk DTR/DSR.
+        var flags = (dcbPtr.ref.flags | 0x0001) & ~((1 << 8) | (1 << 9) | (3 << 4));
+        if (flowControl == 'xon_xoff') {
+          flags |= (1 << 8) | (1 << 9);
+        } else if (flowControl == 'dtr') {
+          flags |= (1 << 4) | (1 << 3); // DTR ENABLE + fOutxDsrFlow
+        }
         dcbPtr.ref
           ..baudRate = baudRate
-          ..byteSize = 8
-          ..parity = 0 // NOPARITY
-          ..stopBits = 0 // ONESTOPBIT
-          ..flags = dcbPtr.ref.flags | 0x0001; // fBinary = 1
+          ..byteSize = dataBits
+          ..parity = parity
+          ..stopBits = stopBits
+          ..flags = flags;
         setCommState(handle, dcbPtr);
       }
 
@@ -689,17 +825,47 @@ class Win32RawTransport {
       setCommTimeouts(handle, timeoutsPtr);
 
       dataPtr.asTypedList(bytes.length).setAll(0, bytes);
-      final ok = writeFile(handle, dataPtr, bytes.length, writtenPtr, ffi.nullptr);
-      if (ok == 0 || writtenPtr.value < bytes.length) {
-        final code = getLastError();
-        final isTimeout = code == _errorSemTimeout || writtenPtr.value < bytes.length;
-        throw PrinterTransportException(
-          isTimeout
-              ? 'Timeout menulis ke port Bluetooth $portName (${writtenPtr.value}/${bytes.length}).'
-              : 'Gagal menulis ke port $portName (Win32 error $code).',
-          errorCode: code,
-          isTimeout: isTimeout,
-        );
+      if (chunkSize > 0 && bytes.length > chunkSize) {
+        var offset = 0;
+        while (offset < bytes.length) {
+          final remaining = bytes.length - offset;
+          final toWrite = remaining > chunkSize ? chunkSize : remaining;
+          final ok = writeFile(
+            handle,
+            dataPtr + offset,
+            toWrite,
+            writtenPtr,
+            ffi.nullptr,
+          );
+          if (ok == 0 || writtenPtr.value < toWrite) {
+            final code = getLastError();
+            final isTimeout =
+                code == _errorSemTimeout || writtenPtr.value < toWrite;
+            throw PrinterTransportException(
+              isTimeout
+                  ? 'Timeout menulis ke port $portName ($offset + ${writtenPtr.value}/${bytes.length}).'
+                  : 'Gagal menulis ke port $portName (Win32 error $code).',
+              errorCode: code,
+              isTimeout: isTimeout,
+            );
+          }
+          offset += toWrite;
+        }
+      } else {
+        final ok =
+            writeFile(handle, dataPtr, bytes.length, writtenPtr, ffi.nullptr);
+        if (ok == 0 || writtenPtr.value < bytes.length) {
+          final code = getLastError();
+          final isTimeout =
+              code == _errorSemTimeout || writtenPtr.value < bytes.length;
+          throw PrinterTransportException(
+            isTimeout
+                ? 'Timeout menulis ke port Bluetooth $portName (${writtenPtr.value}/${bytes.length}).'
+                : 'Gagal menulis ke port $portName (Win32 error $code).',
+            errorCode: code,
+            isTimeout: isTimeout,
+          );
+        }
       }
       flushBuffers(handle);
     } finally {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/archive/presentation/legacy_archive_page.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/dashboard/presentation/dashboard_page.dart';
+import '../../features/dot_matrix/presentation/dot_matrix_settings_page.dart';
 import '../../features/printer/presentation/printer_settings_page.dart';
 import '../../features/printer/providers/printer_provider.dart';
 import '../../features/reports/presentation/reports_page.dart';
@@ -24,7 +25,7 @@ import 'glass/glass.dart';
 const double kWideLayoutBreakpoint = 900;
 
 /// Indeks tab navigasi utama yang dapat dikontrol dari halaman lain:
-/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan / Lainnya | 4: Laporan | 5: Printer Kassen DT-369 | 6: Arsip Lama (khusus Windows)
+/// 0: Beranda | 1: Servis | 2: Jadwal | 3: Pengaturan / Lainnya | 4: Laporan | 5: Printer Kassen DT-369 | 6: Arsip Lama (khusus Windows) | 7: Printer Nota LX-300+II
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
 /// Shell navigasi utama aplikasi proses servis CV Artha Techno (Liquid Glass Biru Laut).
@@ -42,11 +43,12 @@ class AppScaffold extends ConsumerWidget {
     ReportsPage(),
     PrinterSettingsPage(),
     LegacyArchivePage(),
+    DotMatrixSettingsPage(),
   ];
 
   // Urutan menu di sidebar agar Pengaturan terpisah garis pembatas di paling bawah.
-  static const List<int> _windowsNavOrder = [0, 1, 2, 4, 5, 6, 3];
-  static const List<int> _nonWindowsNavOrder = [0, 1, 2, 4, 5, 3];
+  static const List<int> _windowsNavOrder = [0, 1, 2, 4, 5, 7, 6, 3];
+  static const List<int> _nonWindowsNavOrder = [0, 1, 2, 4, 5, 7, 3];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,6 +136,11 @@ class AppScaffold extends ConsumerWidget {
         selectedIcon: Icons.print_rounded,
         label: 'Printer Kassen DT-369',
         badgeCount: failedPrintCount,
+      ),
+      const GlassNavItem(
+        icon: Icons.receipt_long_outlined,
+        selectedIcon: Icons.receipt_long_rounded,
+        label: 'Printer Nota LX-300',
       ),
       if (showArchive)
         const GlassNavItem(

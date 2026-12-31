@@ -6,6 +6,9 @@ import '../../../core/theme/liquid_glass_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/glass/glass.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../dot_matrix/models/nota_print_model.dart';
+import '../../dot_matrix/presentation/widgets/dot_matrix_preview_dialog.dart';
+import '../../dot_matrix/providers/dot_matrix_provider.dart';
 import '../models/archive_models.dart';
 import '../providers/archive_provider.dart';
 import 'widgets/import_mysql_dialog.dart';
@@ -610,6 +613,24 @@ class _ArchiveDetailDialog extends ConsumerWidget {
         ),
       ),
       actions: [
+        GlassButton(
+          label: 'Nota LX-300',
+          variant: GlassButtonVariant.secondary,
+          icon: Icons.receipt_long_outlined,
+          onPressed: () {
+            final settings = ref.read(dotMatrixSettingsProvider);
+            final cashier = ref.read(currentUserProvider)?.name ?? 'Kasir';
+            final items = itemsAsync.valueOrNull ?? const [];
+            // Konversi WHITELIST: totalHpp, totalProfit, & item.hpp tidak pernah dibaca!
+            final model = NotaPrintModel.fromArchiveService(
+              service,
+              items,
+              settings: settings,
+              cashier: cashier,
+            );
+            showDotMatrixPreviewDialog(context, model: model);
+          },
+        ),
         GlassButton(
           label: 'Tutup',
           onPressed: () => Navigator.of(context).pop(),
